@@ -31,16 +31,17 @@ The public MCP includes `mada_run_command` for approved executables and `mada_ru
 
 Use Node.js 20 or newer. The verification command runs a public-boundary audit and the tests; neither needs live database or Google OAuth credentials:
 ```sh
+npm ci --ignore-scripts --no-audit --no-fund
 npm run verify
 node --check api/router.mjs
 node --check agent.mjs
+```
 
 Run a live production smoke check (no secrets are printed):
 
     npm run smoke:production
 
 This verifies the current fail-closed deployment. After a dedicated database, schema, Google OAuth credentials, and the exact OpenAI domain challenge are configured, run npm run smoke:production -- --expect-ready to check the ready state.
-```
 
 The boundary audit checks the fixed tool allowlist and output schemas, local agent shell boundary, database tenant constraint, OAuth PKCE/resource checks, Vercel routing and global security headers (including static HTML), listing review-case counts, annotation-rationale coverage, and absence of the private Commander runtime/real secret files.
 
