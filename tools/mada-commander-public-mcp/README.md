@@ -31,6 +31,7 @@ The public MCP includes `mada_run_command` for approved executables and `mada_ru
 
 Use Node.js 20 or newer. The verification command runs a public-boundary audit and the tests; neither needs live database or Google OAuth credentials:
 ```sh
+npm ci --ignore-scripts --no-audit --no-fund
 npm run verify
 node --check api/router.mjs
 node --check agent.mjs
