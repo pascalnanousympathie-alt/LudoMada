@@ -112,13 +112,35 @@ export function jobJournal(dir,identity){
   async clear(jobId){const r=await read();if(r?.jobId!==jobId)throw new RuntimeBlocked("Job journal mismatch.");await fs.unlink(file);}
  };
 }
+export function resourcePolicy({memoryFreeBytes,diskFreeBytes,loadAverage,logicalParallelism,battery},env=process.env){
+ const reasons=[];
+ if(memoryFreeBytes>0&&memoryFreeBytes<32*1024*1024)reasons.push("low_memory");
+ if(diskFreeBytes!==null&&diskFreeBytes<16*1024*1024)reasons.push("low_disk");
+ const max=Number(env.MADA_MAX_LOAD_PER_CPU);
+ if(Number.isFinite(max)&&max>0&&Array.isArray(loadAverage)&&loadAverage[0]/Math.max(1,logicalParallelism)>max)reasons.push("high_load");
+ if(env.MADA_PAUSE_LOW_BATTERY==="1"&&battery?.discharging===true&&battery.percent<15)reasons.push("low_battery");
+ return {canClaim:reasons.length===0,reasons};
+}
+async function batteryStatus(){
+ if(!["linux","android"].includes(process.platform))return null;
+ try{
+  const root="/sys/class/power_supply";
+  for(const name of (await fs.readdir(root)).slice(0,32)){
+   const p=path.join(root,name),read=async key=>(await fs.readFile(path.join(p,key),"utf8")).trim();
+   if(await read("type")!=="Battery")continue;
+   const percent=Number(await read("capacity")),status=await read("status");
+   if(Number.isFinite(percent)&&percent>=0&&percent<=100)return {percent,discharging:status==="Discharging"};
+  }
+ }catch{}
+ return null;
+}
 export async function resources(dir){
  const mem=os.freemem(),total=os.totalmem();let disk=null;
  try{const s=await fs.statfs(dir);disk=Number(s.bavail)*Number(s.bsize);}catch{}
- return {memoryFreeBytes:mem,memoryTotalBytes:total,diskFreeBytes:disk,processRssBytes:process.memoryUsage().rss,
-  loadAverage:process.platform==="win32"?null:os.loadavg(),logicalParallelism:os.availableParallelism(),
-  canClaim:(mem===0||mem>=32*1024*1024)&&(disk===null||disk>=16*1024*1024),
-  note:"Advisory local memory/disk floor; one job at a time. No OS sandbox, CPU or battery quota is implied."};
+ const metrics={memoryFreeBytes:mem,memoryTotalBytes:total,diskFreeBytes:disk,processRssBytes:process.memoryUsage().rss,
+  loadAverage:process.platform==="win32"?null:os.loadavg(),logicalParallelism:os.availableParallelism(),battery:await batteryStatus()};
+ return {...metrics,...resourcePolicy(metrics),
+  note:"Advisory admission only; no OS sandbox or CPU quota. Optional load and battery limits pause new jobs, not running jobs. Unavailable battery data is null."};
 }
 export async function supervise(dir,script,{runChild,wait=delay}={}){
  const lease=await acquireLock(dir,"supervisor");
