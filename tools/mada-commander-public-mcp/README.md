@@ -6,7 +6,7 @@ This is a new, least-privilege service separate from `tools/personal-mcp-command
 
 ## Public feature boundary
 
-This branch defines 110 OAuth-scoped tools. The deployed baseline has 18. Apply the updated schema to a dedicated test database, update the local agent and test the server together before rollout. Old agents cannot execute the extended jobs. The full list is in PUBLIC_TOOL_ANNOTATIONS.md.
+This branch defines 122 OAuth-scoped tools. The deployed baseline has 18. Apply the updated schema to a dedicated test database, update the local agent and test the server together before rollout. Old agents cannot execute the extended jobs. The full list is in PUBLIC_TOOL_ANNOTATIONS.md.
 
 ### Workspace extensions
 
@@ -38,6 +38,10 @@ Artifact listing and verified exclusive local copy support approved media, PDF, 
 ### Semantic engineering
 
 The 20 TypeScript 5.9.3 language-service and AST tools analyze JavaScript and TypeScript without executing project code. They provide definitions, semantic references, hover, diagnostics, completions, signatures, rename/format/fix previews, implementation/type definitions, call hierarchy, document highlights, imports, export types, local dependency graph and approximate AST complexity. The agent uses a bounded in-memory source snapshot (60 files, 2 MB total, 128 KB each), pinned compiler standard libraries, a separate memory-limited worker and 25-second execution deadline. Protected, linked, binary and sensitive files remain excluded. Project plugins, external dependency types, tsconfig execution and language servers for other languages are not enabled; diagnostics may be incomplete when dependencies or files are excluded. Previews never write files. All locations are project-relative and results are bounded.
+
+### Android software factory
+
+Twelve Android tools discover the paired agent's SDK, scaffold a new dependency-free Java app, inspect project/resource/Gradle inventories, parse source manifests, review explicit manifest settings, inspect APK/AAB archive directories without extraction, read APK metadata and verify signatures, and build a new Java-only APK. The builder snapshots bounded source and resources, uses fixed AAPT2, javac (annotation processors disabled), D8, ZIP and Zipalign operations, and never executes project Gradle scripts. It requires a literal package, explicit min/target SDK, an installed compatible platform, and local build executables. SDK discovery checks ANDROID_HOME/ANDROID_SDK_ROOT and common local locations, preferring installed native PATH tools on Android/Termux because desktop SDK archives can contain incompatible x86 executables; no SDK install, device installation or release is performed. Optional ephemeral debug signing creates a disposable key in private temporary storage, verifies the APK and removes the key; this cannot provide stable release/update signing. Output must be a new project-relative APK. Android source and archive inspection are bounded; manifest security checks are static, and AAB inspection is structural only, not a bundle build. Use npm run test:android for local native SDK integration tests.
 
 ### Plans and testing
 
@@ -168,7 +172,7 @@ sv restart mada-commander
 tail -n 80 "$PREFIX/var/log/sv/mada-commander/current"
 ```
 
-A current heartbeat is considered connected for 90 seconds. Server-side runtime monitoring runs every 15 minutes and checks both production aliases for health, MCP initialization, the expected 110-tool catalog after rollout, and that the Google OAuth configuration/database path fails closed for a deliberately invalid authorization transaction. The canary does not create persistent OAuth state rows and does not pretend to complete an actual user consent or token exchange; those require a dedicated end-to-end test account/approval path.
+A current heartbeat is considered connected for 90 seconds. Server-side runtime monitoring runs every 15 minutes and checks both production aliases for health, MCP initialization, the expected 122-tool catalog after rollout, and that the Google OAuth configuration/database path fails closed for a deliberately invalid authorization transaction. The canary does not create persistent OAuth state rows and does not pretend to complete an actual user consent or token exchange; those require a dedicated end-to-end test account/approval path.
 
 OAuth server failures now include a generated `x-request-id` and a redacted route-stage event. Use that ID to correlate a failure in Vercel logs. Never add OAuth codes, tokens, cookies, client secrets, or full callback URLs to logs or issue reports.
 

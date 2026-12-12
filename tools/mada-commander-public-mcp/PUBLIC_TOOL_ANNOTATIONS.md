@@ -135,4 +135,16 @@ Queued operations change queue state. Account summaries only read data.
 |`mada_code_export_symbols`|false|false|false|Inspect actual exported module symbols and their TypeScript types. Queue on a paired agent and poll mada_job_status.|
 |`mada_code_fix_preview`|false|false|false|Preview TypeScript code fixes for diagnostics at a source position without applying edits. Queue on a paired agent and poll mada_job_status.|
 |`mada_code_document_highlights`|false|false|false|Return semantic read/write/reference highlight locations in the selected document. Queue on a paired agent and poll mada_job_status.|
+|`mada_android_sdk_status`|false|false|false|Discover installed Android platforms, build tools and Java executable availability on the paired agent. Queue on a paired agent and poll mada_job_status.|
+|`mada_android_project_create`|false|true|false|Create a new minimal Java Android application source project without overwriting files or installing dependencies. Queue on a paired agent and poll mada_job_status.|
+|`mada_android_project_analyze`|false|false|false|Inventory Android manifests, Java and Kotlin sources, resource modules and project build markers. Queue on a paired agent and poll mada_job_status.|
+|`mada_android_manifest_info`|false|false|false|Parse a bounded Android source manifest using an XML parser and report package, versions and components. Queue on a paired agent and poll mada_job_status.|
+|`mada_android_manifest_security`|false|false|false|Review declared Android manifest permissions and explicit exported, debug, cleartext and backup settings. Queue on a paired agent and poll mada_job_status.|
+|`mada_android_resource_inventory`|false|false|false|Inventory Android resource categories and filenames in a bounded project tree. Queue on a paired agent and poll mada_job_status.|
+|`mada_android_gradle_inventory`|false|false|false|Inspect static Gradle build markers and wrapper version without executing Gradle or project scripts. Queue on a paired agent and poll mada_job_status.|
+|`mada_android_apk_info`|false|false|false|Read APK package, version and SDK metadata using the local Android packaging tool. Queue on a paired agent and poll mada_job_status.|
+|`mada_android_apk_contents`|false|false|false|Inspect APK ZIP directory entries, DEX files and resource counts without extracting archive contents. Queue on a paired agent and poll mada_job_status.|
+|`mada_android_apk_verify`|false|false|false|Verify an APK signature using the local Android SDK signing tool; no private signing material is returned. Queue on a paired agent and poll mada_job_status.|
+|`mada_android_aab_info`|false|false|false|Inspect Android App Bundle archive module layout without extracting or publishing the bundle. Queue on a paired agent and poll mada_job_status.|
+|`mada_android_build_apk`|false|true|false|Compile a bounded dependency-free Java Android source project into a new APK using installed SDK tools. No install or release. Queue on a paired agent and poll mada_job_status.|
 |`mada_support`|true|false|false|Explain how to diagnose a disconnected agent, failed job or quota issue.|
