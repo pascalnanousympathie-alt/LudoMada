@@ -13,6 +13,16 @@ if (JSON.stringify(packaged) !== JSON.stringify(m)) issues.push("draft package m
 const manifest=JSON.parse(await fs.readFile(path.join(path.dirname(file),"draft-package","mcp.json"),"utf8"));
 const server=manifest.mcpServers?.["mada-commander"],auth=server?.extensions?.["com.openai"]?.auth;
 if(server?.url!=="https://mada-commander-public-mcp.vercel.app/mcp"||auth?.type!=="oauth"||auth?.client?.mode!=="cimd"||auth?.authorizationUrl!=="https://mada-commander-public-mcp.vercel.app/oauth/authorize"||auth?.tokenUrl!=="https://mada-commander-public-mcp.vercel.app/oauth/token")issues.push("MCP manifest OAuth endpoints and CIMD mode must match the canonical server");
+const assetsDir=path.join(path.dirname(file),"draft-package");
+for(const key of ["logo","composerIcon","logoDark","composerIconDark"]){
+  if(i?.[key]!=="./assets/logo.svg"){issues.push("missing or unexpected icon path: "+key);continue;}
+  try{
+    const asset=path.join(assetsDir,"assets","logo.svg"),info=await fs.lstat(asset);
+    if(!info.isFile()||info.isSymbolicLink()||info.size>5*1024*1024)throw Error("invalid icon");
+    const xml=await fs.readFile(asset,"utf8");
+    if(!xml.includes('viewBox="0 0 256 256"')||!xml.includes('width="256" height="256"')||/<script|<foreignObject|<image|\bhref\s*=/i.test(xml))throw Error("invalid icon SVG");
+  }catch{issues.push("invalid or missing bundled icon: "+key);}
+}
 const requiredText = ["displayName", "shortDescription", "longDescription", "developerName", "category", "websiteURL", "supportURL", "privacyPolicyURL", "termsOfServiceURL"];
 if (!i) issues.push("extensions.com.openai.interface is missing");
 for (const key of requiredText) if (typeof i?.[key] !== "string" || !i[key].trim()) issues.push("missing listing field: " + key);
@@ -52,9 +62,9 @@ const result = {
   negativeCases:(review?.test_cases?.negative || []).length,
   structuralIssues:issues,
   publicationBlockers:[...new Set(pending.concat([
-    "the canonical 190-tool name and annotation-hint parity observation passed on 2026-12-12; full current review scan and exact release parity remain required",
-    "canonical health was ready and v0.1.1 was live on 2026-12-12; later agent/server changes require authorized rollout and fresh smoke checks; the auto deployment remains fail-closed",
-    "repository-wide security gates and the candidate rollout must be reviewed; no live deployment authorization is implied",
+    "the canonical v0.1.4 190-tool input-schema and annotation parity smoke passed on 2026-12-12; full portal Scan Tools and annotation semantic review remain required",
+    "canonical v0.1.4 was deployed and passed HTTP/archive smoke on 2026-12-12; the secondary auto deployment remains fail-closed",
+    "the policy alignment candidate requires review and separate rollout; verified publisher contact, retention, legal terms and local-execution eligibility remain unresolved",
     "per-user OAuth and workspace isolation have not been end-to-end tested with real accounts",
     "the portal-issued challenge token and OpenAI domain verification are not configured or verified",
     "the production tool scan is not complete",

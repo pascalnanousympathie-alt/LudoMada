@@ -39,8 +39,12 @@
           "Inspect my local MCP integrations and their read-only tools.",
           "Run an approved diagnostic on my project."
         ],
-        "brandColor": "#B3873B",
-        "brandColorDark": "#D6AB55"
+        "brandColor": "#FF7900",
+        "brandColorDark": "#FF7900",
+        "logo": "./assets/logo.svg",
+        "composerIcon": "./assets/logo.svg",
+        "logoDark": "./assets/logo.svg",
+        "composerIconDark": "./assets/logo.svg"
       },
       "review": {
         "test_cases": {
@@ -102,7 +106,7 @@
         "commerce_description": "No live payment processing in this candidate. Development code models 10,000 monthly Free requests and USD 10/month Pro test billing; live activation and provider costs remain separate."
       },
       "publication": {
-        "release_notes": "Unsubmitted draft: the canonical remote MCP endpoint advertised all 190 distinct OAuth-scoped names with matching annotation hints on December 12, 2026. Agent v0.1.1 was live; later runtime, startup and release lifecycle candidates are not yet production releases. Public plugin review, real-account testing and provider activation remain separate.",
+        "release_notes": "Unsubmitted draft: canonical agent/server release v0.1.4 was deployed and passed HTTP, complete 190-tool input-schema and annotation parity, archive SHA-256 and anonymous-denial smoke on December 12, 2026. Native installation, update and rollback passed on Android Termux, Linux, Windows and macOS. Public review, domain verification, real-account demo, verified publisher/legal details and local-execution eligibility remain pending. No live billing is enabled.",
         "translations": {
           "fr-FR": {
             "subtitle": "Gérez votre espace dev",
