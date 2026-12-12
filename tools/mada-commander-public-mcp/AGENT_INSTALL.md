@@ -1,0 +1,39 @@
+# Mada Commander agent
+
+The public MCP uses a paired local worker, not a second cloud agent. Install the
+versioned npm tarball from the Mada Commander website. Node.js 20+ and npm are
+required (Node.js 22/24 recommended for browser capabilities).
+
+Linux, macOS and Termux: use the website's per-user prefix command, then add
+$HOME/.local/bin to PATH in the current terminal. On Windows PowerShell the
+website uses a per-user npm prefix under LOCALAPPDATA. No sudo, Git clone,
+private repository credentials, or automatic startup is required.
+
+Run mada-commander doctor to inspect runtime capabilities, mada-commander
+tools for the 190-tool catalogue, mada-commander tools mada_workspace_read
+for one tool schema, and mada-commander help for all CLI commands.
+
+Sign in on the official service, generate your own one-time pairing code, then
+run the pairing command displayed there. Paste the code only into the local
+hidden terminal prompt. Register only a project you own or administer with
+mada-commander project-add <alias> <label> <absolute-path>. Start the agent
+in the foreground using mada-commander run; stop it with Ctrl+C. Keep this
+process running during a multi-step browser, terminal, database or workflow
+session. The website allows you to revoke the agent and connected apps.
+
+The agent dispatches the authenticated MCP job catalogue; server-only tools
+(such as usage and account status) execute on the service. It is not an
+independent model or a guarantee that all optional runtimes work on every OS.
+Install missing project-specific dependencies from their official sources.
+Native Windows/macOS builds and interactive terminals vary by tool. Browser,
+terminal and AI opt-ins remain off unless explicitly configured; external AI
+requires your own compatible provider mapping and authorized costs.
+
+Shell tasks use your OS permissions, not a sandbox. Do not run as administrator
+or root. Never paste credentials into chat, command arguments or project files.
+The package bundles the locked JavaScript worker dependencies; no registry
+access is required after download. It has no agent lifecycle scripts, private environment files or production
+database code. Download integrity can be checked against the published SHA-256
+manifest; this is a checksum, not an independent signature. Never install from
+an untrusted mirror. No dependencies, billing, provider accounts, or
+background services are activated by doctor.

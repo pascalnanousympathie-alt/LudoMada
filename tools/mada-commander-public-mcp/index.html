@@ -36,10 +36,24 @@ body,.hero,.logo{background:#000}.brand{flex-wrap:wrap}.logo,.hero,.card{border-
 <p id="readinessSummary">Protected operations remain disabled until secure setup is complete.</p>
 <div class="status" id="readinessDetails">The service has not passed its readiness check. No credentials or private account data are shown here.</div>
 </section>
+<section class="card" id="installAgent" style="margin-top:14px">
+<h2>Install Mada Commander Agent</h2>
+<p>One package for the 190-tool MCP catalogue. Anyone can download it without a GitHub account. Node.js 20+ and npm are required; use Node.js 22 or 24 for the best browser support. Install as your own user, not as administrator or root.</p>
+<p id="releaseStatus" class="status" aria-live="polite">Checking the published agent package...</p>
+<div id="releaseCommands" class="hidden">
+<h3>Linux, macOS and Android (Termux)</h3><p class="status">On Termux, install Node.js and npm using the official Termux packages first, if missing.</p>
+<div class="code" id="installUnix"></div><button class="btn" type="button" id="copyInstallUnix">Copy install command</button>
+<h3>Windows PowerShell</h3><div class="code" id="installWindows"></div><button class="btn" type="button" id="copyInstallWindows">Copy install command</button>
+<p>These commands add the CLI to your current terminal only. Start with <strong>mada-commander doctor</strong> to check your local dependencies, then <strong>mada-commander tools</strong> to inspect available tool definitions. Some media, browser, Android, native compiler and AI tools need extra local setup.</p>
+<p class="row"><a id="agentDownload" download>Download package</a><a id="agentHash">SHA-256 checksum</a></p>
+<p class="status" id="agentDigest"></p>
+</div>
+<p>Installation does not grant account access or start a background service. Pair your own account below, register a project, then start the agent in the foreground.</p>
+</section>
 <div class="grid">
-<section class="card"><h2>1. Sign in and pair</h2><p>Use a verified Google account, then generate a short-lived one-time code. Never share that code with anyone else.</p><div class="row"><button class="btn primary" id="pairBtn" disabled>Create pairing code</button></div><div id="pairBlock" class="hidden"><p class="warn">This code expires shortly and can be used once.</p><div class="code" id="pairCode"></div><div class="row"><button class="btn" id="copyPair">Copy code</button></div><p>On your own Termux device, run:</p><div class="code" id="pairCommand"></div><div class="row"><button class="btn" id="copyCommand">Copy command</button></div></div></section>
-<section class="card"><h2>2. Register a project locally</h2><p>The local agent holds your project path. The cloud sees only your alias, label, branch and short commit hash.</p><div class="code">node ~/LudoMada/tools/mada-commander-public-mcp/agent.mjs project-add ludomada LudoMada "$HOME/LudoMada"</div><p>Replace the alias, label and path for your own project. You must install/pair the local agent yourself.</p></section>
-<section class="card"><h2>3. Start the local agent</h2><p>Keep the agent running while you want the MCP to access your registered project. It polls the service outbound and accepts jobs from your authorized connections.</p><div class="code">node ~/LudoMada/tools/mada-commander-public-mcp/agent.mjs run</div><p>Stop it with Ctrl+C. Revoke it from this page whenever you no longer trust the device.</p></section>
+<section class="card"><h2>1. Sign in and pair</h2><p>Use a verified Google account, then generate a short-lived one-time code. Never share that code with anyone else.</p><div class="row"><button class="btn primary" id="pairBtn" disabled>Create pairing code</button></div><div id="pairBlock" class="hidden"><p class="warn">This code expires shortly and can be used once.</p><div class="code" id="pairCode"></div><div class="row"><button class="btn" id="copyPair">Copy code</button></div><p>In the terminal where you installed the agent, run the command and paste your one-time code into the hidden prompt:</p><div class="code" id="pairCommand"></div><div class="row"><button class="btn" id="copyCommand">Copy command</button></div></div></section>
+<section class="card"><h2>2. Register a project locally</h2><p>The local agent holds your project path. The cloud sees only your alias, label, branch and short commit hash.</p><div class="code">mada-commander project-add myproject "My project" "/absolute/path/to/my/project"</div><p>Replace the alias, label and path for your own project. You must install/pair the local agent yourself.</p></section>
+<section class="card"><h2>3. Start the local agent</h2><p>Keep the agent running while you want the MCP to access your registered project. It polls the service outbound and accepts jobs from your authorized connections.</p><div class="code">mada-commander run</div><p>Stop it with Ctrl+C. Revoke it from this page whenever you no longer trust the device.</p></section>
 </div>
 <section class="card"><div class="row" style="justify-content:space-between"><h2>Your paired agents</h2><button class="btn" id="refreshAgents" disabled>Refresh</button></div><p id="agentsStatus">Sign in to view or revoke your own agents.</p><div id="agents"></div></section>
 <section class="card" id="oauthConnectionsCard" style="margin-top:14px">
@@ -55,6 +69,30 @@ body,.hero,.logo{background:#000}.brand{flex-wrap:wrap}.logo,.hero,.card{border-
 const $=id=>document.getElementById(id);
 let signedIn=false;
 let serviceReady=false;
+async function loadAgentRelease(){
+ const releaseStatus=$("releaseStatus");
+ try{
+  const response=await fetch("/downloads/agent-release.json",{cache:"no-store"});
+  if(!response.ok)throw new Error("Package unavailable");
+  const m=await response.json();
+  if(m.name!=="mada-commander-agent"||!/^\d+\.\d+\.\d+$/.test(m.version)||m.filename!==m.name+"-"+m.version+".tgz"||m.catalogueCount!==190||!/^([a-f0-9]{64})$/.test(m.sha256)||!Number.isSafeInteger(m.bytes)||m.bytes<=0)throw new Error("Invalid package metadata");
+  const url=location.origin+"/downloads/"+m.filename;
+  const head=await fetch(url,{method:"HEAD",cache:"no-store"});
+  if(!head.ok)throw new Error("Package unavailable");
+  $("installUnix").textContent='npm install --global --prefix "$HOME/.local" --ignore-scripts "'+url+'"\nexport PATH="$HOME/.local/bin:$PATH"\nmada-commander doctor';
+  $("installWindows").textContent='npm.cmd install --global --prefix "$env:LOCALAPPDATA\\MadaCommander" --ignore-scripts "'+url+'"\n$env:Path = "$env:LOCALAPPDATA\\MadaCommander;$env:Path"\nSet-Alias mada-commander "$env:LOCALAPPDATA\\MadaCommander\\mada-commander.cmd"\nmada-commander doctor';
+  $("agentDownload").href=url;
+  $("agentHash").href=url+".sha256";
+  $("agentDigest").textContent="SHA-256: "+m.sha256;
+  $("releaseCommands").classList.remove("hidden");
+  releaseStatus.textContent="Agent "+m.version+" | "+m.catalogueCount+" tool definitions | "+Math.round(m.bytes/1024)+" KiB (bundled JavaScript dependencies)";
+  releaseStatus.className="status ok";
+ }catch{releaseStatus.textContent="The agent download is not available yet. Do not use a different installer.";releaseStatus.className="status warn";}
+}
+for(const [button,field] of [["copyInstallUnix","installUnix"],["copyInstallWindows","installWindows"]]){
+ $(button).onclick=async()=>{try{await navigator.clipboard.writeText($(field).textContent);$(button).textContent="Copied";}catch{$(button).textContent="Select and copy the command manually";}};
+}
+loadAgentRelease();
 function setLoginAvailability(ready){
  const login=$("login");
  login.classList.toggle("disabled",!ready);
@@ -117,7 +155,7 @@ $("pairBtn").onclick=async()=>{
  try{
   const d=await api("/api/agent/pair-code","POST",{});
   $("pairCode").textContent=d.pairCode;
-  $("pairCommand").textContent='node ~/LudoMada/tools/mada-commander-public-mcp/agent.mjs pair "'+location.origin+'" "'+d.pairCode+'"';
+  $("pairCommand").textContent='mada-commander pair "'+location.origin+'"';
   $("pairBlock").classList.remove("hidden");
  }catch(e){$("agentsStatus").textContent=e.message;$("agentsStatus").className="status err";}
  finally{$("pairBtn").disabled=!signedIn;}

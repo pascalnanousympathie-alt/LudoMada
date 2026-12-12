@@ -230,3 +230,6 @@ Review current official instructions before submission:
 - https://developers.openai.com/plugins/deploy/submission-errors
 
 Submission remains blocked until the service is actually deployed with real credentials, domain verification succeeds, the production MCP tool scan passes, the identity is verified, and the required five positive/three negative review cases and demo video are completed. This repository being ready to deploy is not the same as being published or approved.
+## Public agent installation
+
+The Vercel output now includes a versioned public npm tarball, release manifest and SHA-256 checksum under /downloads/. The landing page generates Linux/macOS/Termux and Windows PowerShell install commands from that manifest. No private repository clone is required. Install as the user, use doctor for local prerequisite diagnostics and tools for the exact 190-tool catalogue, then pair interactively and run the foreground worker. See AGENT_INSTALL.md. Re-pairing refuses to overwrite an existing account configuration. Provider and OS-specific prerequisites remain independent. Test the actual packaged CLI with npm run test:installer.

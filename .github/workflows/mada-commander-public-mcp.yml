@@ -53,6 +53,8 @@ jobs:
           cache-dependency-path: tools/mada-commander-public-mcp/package-lock.json
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
+      - name: Verify public agent tarball and fresh per-user installation
+        run: npm run test:installer
       - name: Run security boundary audit and unit tests
         run: npm run verify
       - name: Verify real isolated PostgreSQL migration and tenant, OAuth and quota lifecycle

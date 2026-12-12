@@ -17,6 +17,12 @@
 - Actual local PostgreSQL 18.2, private Unix socket, no network listener: both migrations passed; all 18 tenant/OAuth/quota checks passed. This covers two fixture accounts, cross-account job/agent isolation, single-use concurrent OAuth code exchange, PKCE/client/redirect/resource binding, refresh rotation/replay rejection, revocation, concurrent 10,000-request boundary, Pro fixture expiry and monthly reset. Test rows were removed and the scratch instance stopped.
 - The public MCP CI now runs the same checks against an ephemeral PostgreSQL 16 service using fixture credentials, and validates the unsubmitted publication draft. Full combined CI must still pass. Real Google sign-in, real vendor calls and live payments have not been tested.
 
+## Public local-agent distribution candidate
+
+The website now generates per-user npm installation commands for Linux/macOS/Termux and Windows PowerShell from a versioned same-origin release manifest. The package includes the local worker, its six locked direct dependencies and their bundled transitive closure, all 190 public tool definitions, disabled integration templates and installation instructions. It excludes the production database modules and local credentials. No private Git repository clone, privileged installation or background service is required.
+
+On Vanessa (Android/Termux, Node 26.4.0), a fresh offline install using a new empty npm cache passed; installed doctor and exact tool-schema comparison passed, and an existing local account configuration was not overwritten. Landing-page metadata and command-generation tests passed 2/2. Production distribution and other operating systems still require verification. The worker is not an independent model; it executes authenticated jobs from the service, with server-only tools, local opt-ins and optional runtime/provider prerequisites remaining distinct.
+
 ## Observed live state, 2026-12-12
 
 | Endpoint | Health | MCP tools/list | Domain challenge |
