@@ -187,3 +187,32 @@ CREATE TABLE IF NOT EXISTS mada_subscriptions (
   pro_until timestamptz,
   checked_at timestamptz
 );
+
+-- Dedicated sandbox receipts and entitlements. Never counted by production quota.
+CREATE TABLE IF NOT EXISTS mada_papi_attempts (
+  merchant_reference text PRIMARY KEY,
+  user_id text NOT NULL REFERENCES mada_public_users(id) ON DELETE CASCADE,
+  provider text NOT NULL CHECK (provider IN ('MVOLA','ORANGE_MONEY','AIRTEL_MONEY','BRED')),
+  amount_mga bigint NOT NULL CHECK (amount_mga BETWEEN 300 AND 1000000000),
+  status text NOT NULL CHECK (status IN ('creating','pending','blocked','paid','expired','failed')),
+  notification_token_hash text,
+  checkout_url text,
+  expires_at timestamptz,
+  provider_reference text UNIQUE,
+  entitlement_until timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (status <> 'paid' OR (provider_reference IS NOT NULL AND entitlement_until IS NOT NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS mada_papi_one_unsettled ON mada_papi_attempts(user_id)
+  WHERE status IN ('creating','pending','blocked');
+CREATE INDEX IF NOT EXISTS mada_papi_user_history ON mada_papi_attempts(user_id,created_at DESC);
+ALTER TABLE public.mada_papi_attempts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.mada_papi_attempts FROM PUBLIC;
+DO $papi_acl$
+BEGIN
+  IF to_regrole('anon') IS NOT NULL THEN REVOKE ALL ON public.mada_papi_attempts FROM anon; END IF;
+  IF to_regrole('authenticated') IS NOT NULL THEN REVOKE ALL ON public.mada_papi_attempts FROM authenticated; END IF;
+  IF to_regrole('service_role') IS NOT NULL THEN REVOKE ALL ON public.mada_papi_attempts FROM service_role; END IF;
+END
+$papi_acl$;

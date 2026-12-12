@@ -1,4 +1,6 @@
 import {admit,usage,billing,testBilling} from "../lib/plans.mjs";
+import {papiSandboxConfig,approvedPapiCheckout} from "../lib/papi-client.mjs";
+import {createPapiBilling,readPapiRawBody} from "../lib/papi-billing.mjs";
 import {extraByName} from "../lib/catalog.mjs";
 import {redactSensitiveStructured} from "../lib/security.mjs";
 import crypto from "node:crypto";
@@ -103,6 +105,7 @@ function routeFor(url) {
     "/oauth/google/callback": "google-callback",
     "/oauth/approve": "oauth-approve",
     "/api/plan": "plan",
+    "/api/webhooks/papi": "papi-webhook",
     "/api/auth/session": "auth-session",
     "/api/auth/logout": "auth-logout",
     "/api/oauth/connections": "oauth-connections",
@@ -1335,15 +1338,25 @@ export async function handleRequest(req, res) {
       case "plan": {
         const user=await sessionUser(req);
         if(!user)return jsonError(res,401,"login_required");
-        if(req.method==="GET")return send(res,200,{...(await usage(user.userId)).usage,testBilling:testBilling()});
+        const papi=papiSandboxConfig();
+        const planData=async()=>({...((await usage(user.userId)).usage),testBilling:testBilling()&&!papi,papi:papi?{amountMGA:papi.amountMGA,currency:papi.currency,providers:papi.providers}:null});
+        if(req.method==="GET")return send(res,200,await planData());
         if(req.method!=="POST"||req.headers.origin!==getPublicBase())return jsonError(res,403,"access_denied");
-        if(!testBilling())return jsonError(res,503,"billing_disabled");
+        if(!testBilling()&&!papi)return jsonError(res,503,"billing_disabled");
         if(!await rateLimit("plan:"+user.userId,6,60))return jsonError(res,429,"rate_limited");
-        const {action}=await readBody(req);
+        const {action,provider}=await readBody(req);
         if(!["checkout","refresh"].includes(action))return jsonError(res,400,"invalid_action");
-        const checkout=await billing(user.userId,getPublicBase(),action==="checkout");
-        if(checkout.url&&new URL(checkout.url).origin!=="https://checkout.stripe.com")return jsonError(res,502,"invalid_checkout");
-        return send(res,200,{...checkout,...(await usage(user.userId)).usage,testBilling:true});
+        const checkout=papi?await createPapiBilling().billing(user.userId,action,provider):await billing(user.userId,getPublicBase(),action==="checkout");
+        if(checkout.url&&!(papi?approvedPapiCheckout(checkout.url):new URL(checkout.url).origin==="https://checkout.stripe.com"))return jsonError(res,502,"invalid_checkout");
+        return send(res,200,{...checkout,...await planData()});
+      }
+      case "papi-webhook": {
+        if(req.method!=="POST")return jsonError(res,405,"method_not_allowed");
+        if(!papiSandboxConfig())return jsonError(res,503,"billing_disabled");
+        if(String(req.headers["content-type"]||"").split(";")[0].trim().toLowerCase()!=="application/json")return jsonError(res,415,"invalid_content_type");
+        const raw=await readPapiRawBody(req);
+        const result=await createPapiBilling().webhook(raw,req.headers["x-papi-signature"]||"");
+        return send(res,200,result);
       }
       case "auth-session": return await handleAuthSession(req, res);
       case "auth-logout": return await handleOAuthLogout(req, res);
