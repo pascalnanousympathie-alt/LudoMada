@@ -6,7 +6,7 @@ This is a new, least-privilege service separate from `tools/personal-mcp-command
 
 ## Public feature boundary
 
-This branch defines 44 OAuth-scoped tools. The deployed baseline has 18. Apply the updated schema to a dedicated test database, update the local agent and test the server together before rollout. Old agents cannot execute the extended jobs. The full list is in PUBLIC_TOOL_ANNOTATIONS.md.
+This branch defines 49 OAuth-scoped tools. The deployed baseline has 18. Apply the updated schema to a dedicated test database, update the local agent and test the server together before rollout. Old agents cannot execute the extended jobs. The full list is in PUBLIC_TOOL_ANNOTATIONS.md.
 
 ### Workspace extensions
 
@@ -19,6 +19,13 @@ This branch defines 44 OAuth-scoped tools. The deployed baseline has 18. Apply t
 - Additional tools provide multi-file previews, unique block replacement, directory creation, copy, move, recursive literal searches with paginated snapshots, Latin text PDF creation and PDF metadata. Uploads and searches expire after ten minutes.
 - Inspect the Opera tab before and after mada_click. A scheduled click does not guarantee the page completed the action.
 - Interactive shells require MADA_ENABLE_TERMINAL=1 on the local agent. These use pipes without a PTY and run with the device user's privileges. Process controls cover managed sessions only. The existing mada_run_shell is separate and retains its existing privileges.
+
+### Core engineering tools
+
+- mada_project_analyze inventories at most 1,500 entries and infers toolchains from manifest filenames. It does not execute source code.
+- mada_code_index and mada_find_references scan bounded UTF-8 source files and report lexical symbols or exact identifier occurrences. These are not LSP or AST-based semantic results. Sensitive/linked/oversized files are skipped; no source snippets are returned.
+- mada_binary_checksum hashes supported project artifacts up to 256 MiB in bounded chunks, without returning bytes. Protected paths and linked files remain excluded; this is integrity verification, not a binary upload/download service.
+- mada_toolchain_capabilities reports fixed local executable availability without invoking programs, exposing PATH or installing dependencies. Platform-native builds and desktop controls require separate actual verification.
 
 ### Plans and testing
 
@@ -149,7 +156,7 @@ sv restart mada-commander
 tail -n 80 "$PREFIX/var/log/sv/mada-commander/current"
 ```
 
-A current heartbeat is considered connected for 90 seconds. Server-side runtime monitoring runs every 15 minutes and checks both production aliases for health, MCP initialization, the expected 44-tool catalog after rollout, and that the Google OAuth configuration/database path fails closed for a deliberately invalid authorization transaction. The canary does not create persistent OAuth state rows and does not pretend to complete an actual user consent or token exchange; those require a dedicated end-to-end test account/approval path.
+A current heartbeat is considered connected for 90 seconds. Server-side runtime monitoring runs every 15 minutes and checks both production aliases for health, MCP initialization, the expected 49-tool catalog after rollout, and that the Google OAuth configuration/database path fails closed for a deliberately invalid authorization transaction. The canary does not create persistent OAuth state rows and does not pretend to complete an actual user consent or token exchange; those require a dedicated end-to-end test account/approval path.
 
 OAuth server failures now include a generated `x-request-id` and a redacted route-stage event. Use that ID to correlate a failure in Vercel logs. Never add OAuth codes, tokens, cookies, client secrets, or full callback URLs to logs or issue reports.
 

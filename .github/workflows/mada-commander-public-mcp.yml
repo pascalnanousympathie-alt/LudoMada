@@ -56,7 +56,7 @@ jobs:
             "mada_connection_help", "mada_workspace_list", "mada_workspace_read", "mada_workspace_write",
             "mada_run_task", "mada_run_command", "mada_run_shell", "mada_opera_status", "mada_opera_tabs", "mada_opera_navigate", "mada_opera_action",
             "mada_mcp_integrations", "mada_mcp_tools", "mada_mcp_call",
-            "mada_file_info", "mada_read_many", "mada_read_chunk", "mada_write_chunk", "mada_edit_block", "mada_mkdir", "mada_move_file", "mada_copy_file", "mada_checksum", "mada_search_start", "mada_search_more", "mada_search_list", "mada_search_stop", "mada_terminal_start", "mada_terminal_input", "mada_terminal_read", "mada_terminal_close", "mada_process_list", "mada_process_status", "mada_process_stop", "mada_pdf_create", "mada_pdf_info", "mada_click", "mada_usage", "mada_history", "mada_support"
+            "mada_file_info", "mada_read_many", "mada_read_chunk", "mada_write_chunk", "mada_edit_block", "mada_mkdir", "mada_move_file", "mada_copy_file", "mada_checksum", "mada_search_start", "mada_search_more", "mada_search_list", "mada_search_stop", "mada_terminal_start", "mada_terminal_input", "mada_terminal_read", "mada_terminal_close", "mada_process_list", "mada_process_status", "mada_process_stop", "mada_pdf_create", "mada_pdf_info", "mada_click", "mada_usage", "mada_history", "mada_project_analyze", "mada_code_index", "mada_find_references", "mada_binary_checksum", "mada_toolchain_capabilities", "mada_support"
           ];
           const endpoint = process.env.MADA_PUBLIC_BASE_URL.replace(/\/$/, "") + "/mcp";
           const pause = ms => new Promise(resolve => setTimeout(resolve, ms));

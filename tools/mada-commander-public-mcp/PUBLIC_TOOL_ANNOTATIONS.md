@@ -69,4 +69,9 @@ Queued operations change queue state. Account summaries only read data.
 |`mada_click`|false|true|true|Click a visible Opera control by CSS selector through the guarded Opera action. Inspect the tab before and after. Queue on a paired agent and poll mada_job_status.|
 |`mada_usage`|true|false|false|Inspect your UTC month, plan, usage, remaining requests and renewal boundary.|
 |`mada_history`|true|false|false|List your latest admitted tool calls without arguments, file contents or output.|
+|`mada_project_analyze`|false|false|false|Inventory a bounded project tree and infer toolchains from manifest names. Queue on a paired agent and poll mada_job_status.|
+|`mada_code_index`|false|false|false|List bounded lexical source declarations with file and line; not semantic LSP resolution. Queue on a paired agent and poll mada_job_status.|
+|`mada_find_references`|false|false|false|Find exact lexical identifier occurrences with file and line; not semantic references. Queue on a paired agent and poll mada_job_status.|
+|`mada_binary_checksum`|false|false|false|Compute SHA-256 for a supported project artifact up to 256 MiB without returning raw bytes. Queue on a paired agent and poll mada_job_status.|
+|`mada_toolchain_capabilities`|false|false|false|Report fixed local developer and media executable availability without running programs. Queue on a paired agent and poll mada_job_status.|
 |`mada_support`|true|false|false|Explain how to diagnose a disconnected agent, failed job or quota issue.|

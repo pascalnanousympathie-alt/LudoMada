@@ -88,6 +88,11 @@ const operations = {
     {},
     "account",
   ],
+  project_analyze: ["Inventory a bounded project tree and infer toolchains from manifest names.", { directory: file }],
+  code_index: ["List bounded lexical source declarations with file and line; not semantic LSP resolution.", { directory: file, limit: { ...num(100), minimum: 1 } }],
+  find_references: ["Find exact lexical identifier occurrences with file and line; not semantic references.", { directory: file, identifier: str(80), limit: { ...num(100), minimum: 1 } }],
+  binary_checksum: ["Compute SHA-256 for a supported project artifact up to 256 MiB without returning raw bytes.", source],
+  toolchain_capabilities: ["Report fixed local developer and media executable availability without running programs.", {}],
   support: ["Explain how to diagnose a disconnected agent, failed job or quota issue.", {}, "account"],
 };
 export const extraTools = Object.entries(operations).map(([key, [description, fields, kind]]) => {
@@ -140,7 +145,7 @@ function valid(v, s) {
       v.length <= s.maxItems &&
       v.every((x) => valid(x, s.items))
     );
-  if (s.type === "integer") return Number.isSafeInteger(v) && v >= 0 && v <= s.maximum;
+  if (s.type === "integer") return Number.isSafeInteger(v) && v >= s.minimum && v <= s.maximum;
   if (s.type === "boolean") return typeof v === "boolean";
   return (
     typeof v === "string" &&

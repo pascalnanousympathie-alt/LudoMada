@@ -17,8 +17,8 @@ async function setup(t) {
   return { dir, call };
 }
 
-test("44 distinct names, OAuth and closed inputs for all added tools", async () => {
-  assert.equal(new Set(PUBLIC_TOOLS.map((t) => t.name)).size, 44);
+test("49 distinct names, OAuth and closed inputs for all added tools", async () => {
+  assert.equal(new Set(PUBLIC_TOOLS.map((t) => t.name)).size, 49);
   for (const tool of extraTools) {
     assert.ok((await executePublicTool(tool.name, {}, null)).isError);
     assert.ok(
