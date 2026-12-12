@@ -147,4 +147,22 @@ Queued operations change queue state. Account summaries only read data.
 |`mada_android_apk_verify`|false|false|false|Verify an APK signature using the local Android SDK signing tool; no private signing material is returned. Queue on a paired agent and poll mada_job_status.|
 |`mada_android_aab_info`|false|false|false|Inspect Android App Bundle archive module layout without extracting or publishing the bundle. Queue on a paired agent and poll mada_job_status.|
 |`mada_android_build_apk`|false|true|false|Compile a bounded dependency-free Java Android source project into a new APK using installed SDK tools. No install or release. Queue on a paired agent and poll mada_job_status.|
+|`mada_software_build_inventory`|false|false|false|Inspect project build-system markers and source languages without executing build scripts. Queue on a paired agent and poll mada_job_status.|
+|`mada_software_c_check`|false|false|false|Run a bounded C syntax check on a single source file using the locally authorized native compiler. Queue on a paired agent and poll mada_job_status.|
+|`mada_software_cpp_check`|false|false|false|Run a bounded C++ syntax check on a single source file using the locally authorized native compiler. Queue on a paired agent and poll mada_job_status.|
+|`mada_software_c_build`|false|true|false|Compile a single dependency-free C source file into a new native executable without running it. Queue on a paired agent and poll mada_job_status.|
+|`mada_software_cpp_build`|false|true|false|Compile a single dependency-free C++ source file into a new native executable without running it. Queue on a paired agent and poll mada_job_status.|
+|`mada_software_rust_check`|false|false|false|Compile a single Rust source file to metadata to check syntax and types without running it. Queue on a paired agent and poll mada_job_status.|
+|`mada_software_rust_build`|false|true|false|Compile a single dependency-free Rust source file into a new native executable without running it. Queue on a paired agent and poll mada_job_status.|
+|`mada_software_java_check`|false|false|false|Check a single Java source file using javac with annotation processing disabled. Queue on a paired agent and poll mada_job_status.|
+|`mada_software_java_build`|false|true|false|Compile a single Java source file and package its classes into a new runnable JAR without executing them. Queue on a paired agent and poll mada_job_status.|
+|`mada_software_wasm_build`|false|true|false|Compile freestanding single-file C source into a new WebAssembly module with exported functions. Queue on a paired agent and poll mada_job_status.|
+|`mada_software_python_check`|false|false|false|Parse Python source using the local interpreter AST parser without executing project code. Queue on a paired agent and poll mada_job_status.|
+|`mada_software_python_imports`|false|false|false|List static Python import statements using the AST parser without executing project code. Queue on a paired agent and poll mada_job_status.|
+|`mada_software_binary_info`|false|false|false|Inspect bounded native ELF, PE, Mach-O or WebAssembly file headers without executing the binary. Queue on a paired agent and poll mada_job_status.|
+|`mada_software_jar_info`|false|false|false|Inspect a JAR archive directory and class entries without extracting or executing classes. Queue on a paired agent and poll mada_job_status.|
+|`mada_system_memory_info`|false|false|false|Report local host memory and agent memory usage without inspecting other processes. Queue on a paired agent and poll mada_job_status.|
+|`mada_system_cpu_info`|false|false|false|Report local CPU architecture, logical processor count and available parallelism. Queue on a paired agent and poll mada_job_status.|
+|`mada_system_disk_usage`|false|false|false|Report total and available capacity of the filesystem containing the registered project directory. Queue on a paired agent and poll mada_job_status.|
+|`mada_system_shell_inventory`|false|false|false|Discover native shell executable availability for the paired operating system without executing shell commands. Queue on a paired agent and poll mada_job_status.|
 |`mada_support`|true|false|false|Explain how to diagnose a disconnected agent, failed job or quota issue.|
