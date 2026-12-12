@@ -70,7 +70,7 @@ function sameFile(a,b) {
     a.mtimeMs === b.mtimeMs && a.ctimeMs === b.ctimeMs && b.nlink === 1 && b.isFile();
 }
 
-async function boundedFile(project, relativeFile, maxBytes, consume) {
+export async function boundedFile(project, relativeFile, maxBytes, consume) {
   const { target } = await resolveWorkspacePath(project, relativeFile);
   const before = await fs.lstat(target);
   if (!before.isFile() || before.nlink !== 1 || before.size > maxBytes)
