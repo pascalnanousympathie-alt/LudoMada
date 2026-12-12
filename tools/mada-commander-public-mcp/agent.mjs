@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { runExtra } from "./lib/workspace.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -14,7 +15,7 @@ const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const MCP_CONFIG_FILE = path.join(STATE_DIR, "mcp-integrations.json");
 const MCP_CONFIG_TEMPLATE = path.join(THIS_DIR, "mcp-integrations.example.json");
 const ALLOWED_PROFILES = new Set(["git_status", "toolchain", "inventory"]);
-const ALLOWED_OPERATIONS = new Set(["workspace_list", "workspace_read", "workspace_write", "run_task", "run_command", "opera_status", "opera_tabs", "opera_navigate", "opera_action", "mcp_integrations", "mcp_tools", "mcp_call"]);
+const ALLOWED_OPERATIONS = new Set(["workspace_list", "workspace_read", "workspace_write", "run_task", "run_command", "opera_status", "opera_tabs", "opera_navigate", "opera_action", "mcp_integrations", "mcp_tools", "mcp_call", "extended"]);
 
 function usage() {
   console.log(
@@ -182,6 +183,7 @@ async function processOneJob(config) {
     try {
       const request = job.request && typeof job.request === "object" && !Array.isArray(job.request) ? job.request : {};
       if (ALLOWED_PROFILES.has(job.profile)) result = await runDiagnostic(job.profile, project);
+      else if (job.profile === "extended") result = {operation:request.op,data:await runExtra({...project,agentId:config.agentId},request)};
       else if (job.profile === "workspace_list") result = await workspaceList(project, request.relativeDirectory || "");
       else if (job.profile === "workspace_read") result = await workspaceRead(project, request.relativeFile);
       else if (job.profile === "workspace_write") result = await workspaceWrite(project, request.relativeFile, request.content);

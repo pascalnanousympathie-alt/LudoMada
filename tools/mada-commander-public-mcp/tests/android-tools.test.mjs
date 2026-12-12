@@ -1,0 +1,45 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import {runExtra} from "../lib/workspace.mjs";
+async function fixture(t){
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),"mada-android-test-"));
+ t.after(()=>fs.rm(root,{recursive:true,force:true}));
+ const project={agentId:"fixture",projectId:"android",path:root};
+ return {root,call:(op,args)=>runExtra(project,{op,args})};
+}
+test("Android source factory and static manifest/resource/Gradle inspections",async t=>{
+ const {root,call}=await fixture(t);
+ const project=await call("android_project_create",{directory:"demo",packageName:"mg.mada.demo",appName:"Mada Demo"});
+ assert.equal(project.files.length,4);assert.equal(project.packageName,"mg.mada.demo");
+ const manifest="demo/app/src/main/AndroidManifest.xml";
+ const info=await call("android_manifest_info",{relativeFile:manifest});
+ assert.equal(info.packageName,"mg.mada.demo");assert.equal(info.sdk.minSdk,23);assert.equal(info.sdk.targetSdk,35);
+ assert.equal(info.components[0].name,".MainActivity");
+ const review=await call("android_manifest_security",{relativeFile:manifest});
+ assert.equal(review.application.allowBackup,false);assert.equal(review.application.usesCleartextTraffic,false);
+ assert.equal(review.explicitlyExported.length,1);assert.equal(review.permissions.length,0);
+ const inventory=await call("android_project_analyze",{directory:"demo"});
+ assert.deepEqual(inventory.manifests,[manifest]);assert.equal(inventory.javaFiles,1);assert.equal(inventory.resourceFiles,1);
+ const resources=await call("android_resource_inventory",{directory:"demo",limit:30});
+ assert.equal(resources.counts.values,1);assert.equal(resources.items[0].relativeFile,"demo/app/src/main/res/values/strings.xml");
+ await fs.mkdir(path.join(root,"demo","gradle","wrapper"),{recursive:true});
+ await fs.writeFile(path.join(root,"demo","gradle","wrapper","gradle-wrapper.properties"),"distributionUrl=https\\://services.gradle.org/distributions/gradle-8.7-bin.zip\n");
+ await fs.writeFile(path.join(root,"demo","build.gradle"),"plugins { }\n");
+ const gradle=await call("android_gradle_inventory",{directory:"demo"});
+ assert.equal(gradle.executed,false);assert.equal(gradle.wrappers[0].version,"8.7");assert.ok(gradle.markers.includes("demo/build.gradle"));
+ const status=await call("android_sdk_status",{});assert.equal(typeof status.buildReady,"boolean");
+ const before=await fs.readFile(path.join(root,manifest));
+ await assert.rejects(()=>call("android_project_create",{directory:"demo",packageName:"mg.mada.other",appName:"Other"}));
+ assert.deepEqual(await fs.readFile(path.join(root,manifest)),before);
+ await assert.rejects(()=>call("android_project_create",{directory:"../outside",packageName:"mg.mada.demo",appName:"Demo"}));
+ await assert.rejects(()=>call("android_project_create",{directory:"bad",packageName:"mg.class",appName:"Demo"}));
+ await fs.mkdir(path.join(root,"badxml"));
+ await fs.writeFile(path.join(root,"badxml","AndroidManifest.xml"),'<!DOCTYPE manifest [<!ENTITY x "bad">]><manifest package="mg.test">&x;</manifest>');
+ await assert.rejects(()=>call("android_manifest_info",{relativeFile:"badxml/AndroidManifest.xml"}),/DOCTYPE/);
+ await fs.mkdir(path.join(root,"linked"));
+ await fs.symlink(path.join(root,manifest),path.join(root,"linked","AndroidManifest.xml"));
+ await assert.rejects(()=>call("android_manifest_info",{relativeFile:"linked/AndroidManifest.xml"}));
+});

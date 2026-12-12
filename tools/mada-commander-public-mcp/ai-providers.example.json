@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "providers": [
+    {
+      "id": "example-local",
+      "serverId": "example-local",
+      "enabled": false,
+      "costMode": "local",
+      "allowMetered": false,
+      "operations": {
+        "text_generate": {
+          "tool": "example_generate_text",
+          "inputs": {
+            "prompt": "prompt",
+            "outputLimit": "max_tokens"
+          },
+          "outputs": {
+            "text": "text",
+            "status": "status"
+          },
+          "defaults": {}
+        }
+      },
+      "approvedAssets": []
+    }
+  ]
+}

@@ -380,9 +380,10 @@ export async function listAllowedMcpTools(serverId, configPath = CONFIG_FILE) {
   return output;
 }
 
-export async function callAllowedMcpTool(serverId, toolName, args, configPath = CONFIG_FILE) {
+export async function callAllowedMcpTool(serverId, toolName, args, configPath = CONFIG_FILE, {requireWrite=false} = {}) {
   if (!safeToolName(toolName)) throw new Error("Invalid MCP tool name.");
   const server = await selectServer(serverId, configPath);
+  if (requireWrite && server.writeEnabled !== true) throw new Error("MCP bridge write permission is disabled.");
   if (!allowedNames(server).has(toolName)) throw new Error("MCP tool is not explicitly allowlisted in the local config.");
   return await callConfiguredServer(server, "call", toolName, args);
 }

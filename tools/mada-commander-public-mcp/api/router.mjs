@@ -1,3 +1,6 @@
+import {admit,usage,billing,testBilling} from "../lib/plans.mjs";
+import {extraByName} from "../lib/catalog.mjs";
+import {redactSensitiveStructured} from "../lib/security.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -66,6 +69,7 @@ async function readBody(req) {
   }
   return await new Promise((resolve, reject) => {
     let text = "";
+    req.setEncoding?.("utf8");
     req.on("data", chunk => {
       text += chunk.toString();
       if (text.length > 64_000) {
@@ -98,6 +102,7 @@ function routeFor(url) {
     "/oauth/google/start": "google-start",
     "/oauth/google/callback": "google-callback",
     "/oauth/approve": "oauth-approve",
+    "/api/plan": "plan",
     "/api/auth/session": "auth-session",
     "/api/auth/logout": "auth-logout",
     "/api/oauth/connections": "oauth-connections",
@@ -249,6 +254,7 @@ async function cleanupExpiredRecords() {
   await query("DELETE FROM mada_agent_pair_codes WHERE expires_at < now()");
   await query("UPDATE mada_public_jobs SET status = 'failed', error_summary = 'Job expired before completion.', finished_at = now() WHERE status IN ('queued','running') AND created_at < now() - interval '1 day'");
   await query("DELETE FROM mada_public_jobs WHERE finished_at < now() - interval '30 days'");
+  await query("DELETE FROM mada_monthly_usage WHERE period < date_trunc('month', now() AT TIME ZONE 'UTC') - interval '1 month'");
   await query("DELETE FROM mada_public_rate_limits WHERE updated_at < now() - interval '1 day'");
 }
 
@@ -354,7 +360,7 @@ async function handleMcp(req, res, url) {
       protocolVersion,
       capabilities: { tools: { listChanged: false } },
       serverInfo: { name: "mada-commander-public", version: "0.1.0" },
-      instructions: "Mada Commander only works on projects registered by the signed-in user's own paired local agent. mada_run_command supports an explicit allowlist of command executables with separately passed arguments and no shell parsing; the commands can still modify files or use the paired user's network permissions. The registered workspace is the starting directory, not a sandbox."
+      instructions: "Mada Commander only works on projects registered by the signed-in user's own paired local agent. mada_run_command supports an explicit allowlist of command executables with separately passed arguments and no shell parsing; the commands can still modify files or use the paired user's network permissions. Full shell and optional interactive sessions have device permissions. Never include credentials in inputs. The registered workspace is the starting directory, not a sandbox."
     }));
   }
   if (body.method === "ping") return send(res, 200, mcpResult(body.id, {}));
@@ -398,6 +404,9 @@ async function handleMcp(req, res, url) {
     if (!await rateLimit("mcp-tool:" + auth.principal.userId, 120, 60)) {
       return send(res, 200, mcpResult(body.id, { content: [{ type: "text", text: "Mada Commander request rate limit reached. Please retry shortly." }], isError: true }));
     }
+    if (!await admit(auth.principal.userId,name)) {
+      return send(res,200,mcpResult(body.id,{isError:true,content:[{type:"text",text:"Free monthly quota reached. Check mada_usage for the UTC reset date. Pro costs $10/month."}]}));
+    }
     const result = await executePublicTool(name, body.params?.arguments || {}, auth.principal);
     return send(res, 200, mcpResult(body.id, result));
   } catch (error) {
@@ -412,7 +421,7 @@ async function handleMcp(req, res, url) {
 function consentPage(txnId, nonce) {
   return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Authorize Mada Commander</title>' +
     '<body style="margin:0;background:#071019;color:#edf6ff;font:16px system-ui"><main style="max-width:520px;margin:12vh auto;padding:24px;background:#0e1925;border:1px solid #29465c;border-radius:16px">' +
-    '<h1>Mada Commander</h1><h2>Authorize workspace and command access?</h2><p>Mada Commander can inspect and edit registered project files and run allowlisted command executables on your paired device using separate arguments. Commands run with the local agent account permissions and can modify or delete files or access the network. Continue only if this is your device and you trust the requesting ChatGPT connection.</p>' +
+    '<h1>Mada Commander</h1><h2>Authorize workspace and command access?</h2><p>Mada Commander can inspect and edit registered project files and run allowlisted command executables on your paired device using separate arguments. Shell commands and interactive sessions can also run on this device and access files outside registered projects. Commands run with the local agent account permissions and can modify or delete files or access the network. Continue only if this is your device and you trust the requesting ChatGPT connection.</p>' +
     '<form method="post" action="/oauth/approve"><input type="hidden" name="transaction_id" value="' + escapeHtml(txnId) + '"><input type="hidden" name="consent_nonce" value="' + escapeHtml(nonce) + '">' +
     '<button name="decision" value="approve" style="padding:12px 18px;background:#b3873b;color:#160f05;border:0;border-radius:10px;font-weight:700">Approve</button> ' +
     '<button name="decision" value="deny" style="padding:12px 18px;background:#142839;color:#edf6ff;border:1px solid #29465c;border-radius:10px">Cancel</button></form></main></body></html>';
@@ -836,10 +845,10 @@ async function handleAccountDelete(req, res) {
       await db.query("DELETE FROM mada_google_states WHERE transaction_id = ANY($1::text[])", [transactions]);
     }
     await db.query("DELETE FROM mada_public_users WHERE id = $1", [user.userId]);
-    await db.query("DELETE FROM mada_public_rate_limits WHERE key_hash = $1 OR key_hash = $2 OR key_hash = $3", [
+    await db.query("DELETE FROM mada_public_rate_limits WHERE key_hash = $1 OR key_hash = $2 OR key_hash = $3 OR key_hash = $4", [
       hashToken("mcp-tool:" + user.userId),
       hashToken("pair-code:" + user.userId),
-      hashToken("account-delete:" + user.userId)
+      hashToken("account-delete:" + user.userId),hashToken("plan:" + user.userId)
     ]);
   });
   clearSessionCookie(res, base);
@@ -1004,6 +1013,26 @@ async function handleAgentPoll(req, res) {
 
 function sanitizeResult(profile, raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  if (profile === "extended") {
+    const tool=extraByName.get("mada_"+raw.operation);
+    if(!tool||tool.annotations.readOnlyHint||!raw.data||typeof raw.data!=="object"||Array.isArray(raw.data)||Buffer.byteLength(JSON.stringify(raw))>56000)return null;
+    const data=raw.operation==="click"?sanitizeResult("opera_action",raw.data):redactSensitiveStructured(raw.data);
+    return data?{operation:raw.operation,data}:null;
+  }
+  if (["mcp_integrations","mcp_tools","mcp_call"].includes(profile)) {
+    if(profile==="mcp_integrations" && typeof raw.configured==="boolean" && Array.isArray(raw.servers)){
+      return redactSensitiveStructured({configured:raw.configured,servers:raw.servers,note:String(raw.note||"")});
+    }
+    if(typeof raw.serverId!=="string")return null;
+    if(profile==="mcp_tools"&&Array.isArray(raw.tools)){
+      return redactSensitiveStructured({serverId:raw.serverId,label:String(raw.label||""),tools:raw.tools});
+    }
+    if(profile==="mcp_call"&&typeof raw.toolName==="string"&&Array.isArray(raw.content)){
+      return redactSensitiveStructured({serverId:raw.serverId,toolName:raw.toolName,isError:Boolean(raw.isError),content:raw.content,
+        ...(raw.structuredContent!==undefined?{structuredContent:raw.structuredContent}:{})});
+    }
+    return null;
+  }
   if (profile === "git_status") {
     return {
       branch: typeof raw.branch === "string" ? redactSensitive(raw.branch).slice(0, 100) : "",
@@ -1164,11 +1193,14 @@ async function handleAgentComplete(req, res) {
   const jobId = String(body.jobId || "");
   const status = body.status === "succeeded" ? "succeeded" : body.status === "failed" ? "failed" : "";
   if (!/^[0-9a-f-]{36}$/i.test(jobId) || !status) return jsonError(res, 400, "invalid_request");
-  const r = await query("SELECT profile FROM mada_public_jobs WHERE id = $1 AND agent_id = $2 AND user_id = $3 AND status = 'running' LIMIT 1", [jobId, agent.agentId, agent.userId]);
+  const r = await query("SELECT profile,request FROM mada_public_jobs WHERE id = $1 AND agent_id = $2 AND user_id = $3 AND status = 'running' LIMIT 1", [jobId, agent.agentId, agent.userId]);
   if (!r.rowCount) return jsonError(res, 404, "not_found");
+  if(status==="succeeded" && r.rows[0].profile==="extended" && body.result?.operation!==r.rows[0].request?.op)return jsonError(res,400,"operation_mismatch");
   const result = status === "succeeded" ? sanitizeResult(r.rows[0].profile, body.result) : null;
   if (status === "succeeded" && !result) return jsonError(res, 400, "invalid_result");
-  const errorSummary = status === "failed" ? "The local diagnostic failed. Check the local agent log for details." : "";
+  const errorSummary = status === "failed"
+    ? (r.rows[0].profile==="extended" ? "Workspace operation failed. Check input, revision, session, local opt-in and agent version." : "The local diagnostic failed. Check the local agent log for details.")
+    : "";
   const updated = await query(
     "UPDATE mada_public_jobs SET status = $3, result = $4::jsonb, error_summary = $5, finished_at = now() WHERE id = $1 AND agent_id = $2 AND user_id = $6 AND status = 'running' RETURNING id",
     [jobId, agent.agentId, status, result ? JSON.stringify(result) : null, errorSummary, agent.userId]
@@ -1203,6 +1235,7 @@ async function handleHealth(res) {
         "to_regclass('public.mada_public_agents') AS agents_table, " +
         "to_regclass('public.mada_public_projects') AS projects_table, " +
         "to_regclass('public.mada_public_jobs') AS jobs_table, " +
+        "to_regclass('public.mada_monthly_usage') AS usage_table, to_regclass('public.mada_subscriptions') AS plans_table, " +
         "to_regclass('public.mada_public_rate_limits') AS rate_limits_table"
       );
       checks.schemaReady = Object.values(r.rows[0] || {}).every(Boolean);
@@ -1299,6 +1332,19 @@ export async function handleRequest(req, res) {
       case "google-start": return await handleGoogleStart(req, res, url);
       case "google-callback": return await handleGoogleCallback(req, res, url);
       case "oauth-approve": return await handleOAuthApprove(req, res);
+      case "plan": {
+        const user=await sessionUser(req);
+        if(!user)return jsonError(res,401,"login_required");
+        if(req.method==="GET")return send(res,200,{...(await usage(user.userId)).usage,testBilling:testBilling()});
+        if(req.method!=="POST"||req.headers.origin!==getPublicBase())return jsonError(res,403,"access_denied");
+        if(!testBilling())return jsonError(res,503,"billing_disabled");
+        if(!await rateLimit("plan:"+user.userId,6,60))return jsonError(res,429,"rate_limited");
+        const {action}=await readBody(req);
+        if(!["checkout","refresh"].includes(action))return jsonError(res,400,"invalid_action");
+        const checkout=await billing(user.userId,getPublicBase(),action==="checkout");
+        if(checkout.url&&new URL(checkout.url).origin!=="https://checkout.stripe.com")return jsonError(res,502,"invalid_checkout");
+        return send(res,200,{...checkout,...(await usage(user.userId)).usage,testBilling:true});
+      }
       case "auth-session": return await handleAuthSession(req, res);
       case "auth-logout": return await handleOAuthLogout(req, res);
       case "oauth-connections": return await handleOAuthConnections(req, res);
