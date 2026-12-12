@@ -17,6 +17,13 @@ test("OAuth MCP → tenant queue → agent → result, quota and isolation", asy
   };
   t.mock.method(Pool.prototype, "query", query);
   t.mock.method(Pool.prototype, "connect", async () => ({ query, release() {} }));
+  // The local HTTP fixture must remain a test environment even during Vercel builds.
+  const oldMode = process.env.NODE_ENV;
+  process.env.NODE_ENV = "test";
+  t.after(() => {
+    if (oldMode === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = oldMode;
+  });
   process.env.MADA_COMMANDER_DATABASE_URL = "postgres://unused.invalid/test";
   const { handleRequest } = await import("../api/router.mjs");
   const server = createServer(handleRequest);
