@@ -295,6 +295,15 @@ test("dashboard offers sign-out, account deletion, and owned-agent revocation", 
   assert.ok(terms.includes("fixed Git/npm/Gradle test/build tasks"));
   assert.ok(terms.includes("password/credential fields"));
   assert.ok(support.includes("structured Opera tab/navigation/visible-control actions"));
+  for(const policy of [privacy,terms,support]){
+    assert.ok(policy.includes("A registered project path is not an OS sandbox") || policy.includes("a registered project path is not an OS sandbox"));
+    assert.doesNotMatch(policy,/does not (?:expose|accept) free-form shell commands/i);
+    assert.ok(policy.includes("paired") && /shell/i.test(policy));
+  }
+  assert.ok(privacy.includes("best-effort redaction"));
+  assert.ok(privacy.includes("No fixed deletion schedule"));
+  assert.ok(terms.includes("no live purchase or recurring Papi charge"));
+  assert.ok(support.includes("mada-commander connection-status"));
   assert.ok(html.includes('id="deleteAccount"'));
   assert.ok(html.includes('id="oauthConnections"'));
   assert.ok(html.includes('/api/oauth/connections'));

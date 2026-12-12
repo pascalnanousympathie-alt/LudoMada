@@ -1,6 +1,6 @@
 # Current validation - 2026-12-12
 
-See [PUBLICATION_READINESS.md](PUBLICATION_READINESS.md) for the fresh canonical 190-tool observation, v0.1.4 candidate evidence and unresolved review gates. The October 2026 report below is historical evidence only, not current release status.
+See [PUBLICATION_READINESS.md](PUBLICATION_READINESS.md) for the canonical v0.1.4 production smoke and archive checksum, native four-platform installation/update/rollback evidence, policy alignment candidate and unresolved review gates. The October 2026 report below is historical evidence only, not current release status.
 
 ---
 

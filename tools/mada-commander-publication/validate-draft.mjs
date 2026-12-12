@@ -52,9 +52,9 @@ const result = {
   negativeCases:(review?.test_cases?.negative || []).length,
   structuralIssues:issues,
   publicationBlockers:[...new Set(pending.concat([
-    "the canonical 190-tool name and annotation-hint parity observation passed on 2026-12-12; full current review scan and exact release parity remain required",
-    "canonical health was ready and v0.1.1 was live on 2026-12-12; later agent/server changes require authorized rollout and fresh smoke checks; the auto deployment remains fail-closed",
-    "repository-wide security gates and the candidate rollout must be reviewed; no live deployment authorization is implied",
+    "the canonical v0.1.4 190-tool input-schema and annotation parity smoke passed on 2026-12-12; full portal Scan Tools and annotation semantic review remain required",
+    "canonical v0.1.4 was deployed and passed HTTP/archive smoke on 2026-12-12; the secondary auto deployment remains fail-closed",
+    "the policy alignment candidate requires review and separate rollout; verified publisher contact, retention, legal terms and local-execution eligibility remain unresolved",
     "per-user OAuth and workspace isolation have not been end-to-end tested with real accounts",
     "the portal-issued challenge token and OpenAI domain verification are not configured or verified",
     "the production tool scan is not complete",

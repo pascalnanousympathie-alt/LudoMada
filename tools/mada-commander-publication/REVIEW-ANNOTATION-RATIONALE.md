@@ -1,6 +1,6 @@
 # Current public candidate annotation rationales
 
-Use the exact per-tool matrix in [PUBLIC_TOOL_ANNOTATIONS.md](../mada-commander-public-mcp/PUBLIC_TOOL_ANNOTATIONS.md) for the 190-tool candidate. The historical private-server summary below is not the public catalogue or proof of publication. Verify the deployed scan before submitting annotations.
+Use the exact per-tool matrix in [PUBLIC_TOOL_ANNOTATIONS.md](../mada-commander-public-mcp/PUBLIC_TOOL_ANNOTATIONS.md) for the 190-tool candidate. The historical private-server summary below is not the public catalogue or proof of publication. The v0.1.4 production parity smoke passed for all 190 annotation objects; parity is not a proof that each flag's meaning is correct. Before portal submission, review actual effects of fixed build/test scripts (which may execute project-controlled code) and structured browser actions (which may reach or modify external state), rather than assuming a fixed profile or selected tab makes a tool closed-world. Complete per-hint rationales against the portal scan; no annotation flags are changed by this documentation patch.
 
 ---
 
