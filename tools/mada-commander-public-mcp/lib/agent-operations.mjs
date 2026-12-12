@@ -30,7 +30,7 @@ const TASKS = Object.freeze({
   android_test: ["./gradlew", ["testDebugUnitTest"], 180000]
 });
 
-function partsFor(relative, allowRoot = false) {
+export function partsFor(relative, allowRoot = false) {
   if (allowRoot && (relative === "" || relative === ".")) return [];
   if (typeof relative !== "string" || !relative || relative.length > 240 || relative.startsWith("/") || relative.includes("\\") || /[\u0000-\u001f\u007f]/.test(relative)) {
     throw new Error("Use a short project-relative path.");
@@ -42,7 +42,7 @@ function partsFor(relative, allowRoot = false) {
   return parts;
 }
 
-async function resolveWorkspacePath(project, relative, { allowRoot = false, allowMissingLeaf = false } = {}) {
+export async function resolveWorkspacePath(project, relative, { allowRoot = false, allowMissingLeaf = false } = {}) {
   const parts = partsFor(relative, allowRoot);
   const root = await fs.realpath(project.path);
   let current = root;
@@ -67,13 +67,13 @@ async function resolveWorkspacePath(project, relative, { allowRoot = false, allo
   return { root, target, parts };
 }
 
-function isTextPath(target) {
+export function isTextPath(target) {
   const ext = path.extname(target).toLowerCase();
   const base = path.basename(target).toLowerCase();
   return TEXT_EXTENSIONS.has(ext) || TEXT_EXTENSIONS.has(base) || ["makefile", "dockerfile", "license", "notice", "readme"].includes(base);
 }
 
-function looksLikeSecret(text) {
+export function looksLikeSecret(text) {
   return /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/.test(text) ||
     /\b(?:sk-[A-Za-z0-9_-]{24,}|gh[pousr]_[A-Za-z0-9_]{20,}|sb_secret_[A-Za-z0-9_-]{20,})\b/.test(text);
 }
@@ -96,7 +96,12 @@ export async function workspaceRead(project, relativeFile) {
   const raw = await fs.readFile(target);
   if (raw.includes(0)) throw new Error("Binary files cannot be read through this tool.");
   const full = raw.toString("utf8");
-  return { relativeFile: parts.join("/"), content: redactSensitive(full.slice(0,40000)), bytes: raw.length, truncated: full.length > 40000 };
+  // Redact the entire bounded file before producing a preview. Downstream
+  // structured sanitization also limits individual strings to 6,000 units.
+  const safe = redactSensitive(full, 2_000_000);
+  let end = Math.min(6000, safe.length);
+  if (end < safe.length && /[\uD800-\uDBFF]/.test(safe[end - 1])) --end;
+  return { relativeFile: parts.join("/"), content: safe.slice(0,end), bytes: raw.length, truncated: safe.length > end };
 }
 
 export async function workspaceWrite(project, relativeFile, content) {
@@ -463,9 +468,13 @@ export async function operaAction({ tabId: tabInput, action, selector = "", text
       return { ok:true, clicked, scheduled:true };
     }
     if (!p.selector) return { ok:false, reason:"selector_required" };
-    el = find(p.selector)[0];
+    const matches = find(p.selector);
+    if (p.action === "click_selector" && matches.length > 1) return {ok:false,reason:"ambiguous_selector"};
+    el = matches[0];
     if (!el) return { ok:false, reason:"no_visible_matching_element" };
     if (p.action === "click_selector") {
+      if (el.closest('input[type="password"],input[type="file"],[autocomplete="one-time-code"]') ||
+          /password|credential|authorize|payment|delete|purchase|approve|grant access/i.test([el.ariaLabel,el.title,el.name,el.id,label(el)].join(" "))) return {ok:false,reason:"sensitive_action_blocked"};
       if (el.disabled) return { ok:false, reason:"control_disabled" };
       if (/(delete|remove|clear all|factory reset|reset all|purchase|buy now|pay now|send|authorize|grant access|sign out|log out)/i.test(label(el))) return { ok:false, reason:"sensitive_action_blocked" };
       const clicked = label(el);

@@ -3,7 +3,8 @@ import crypto from "node:crypto";
 import assert from "node:assert/strict";
 import http from "node:http";
 import { query, closePool, databaseConfigured } from "../lib/db.mjs";
-import { hashToken, randomToken, REQUIRED_SCOPE } from "../lib/security.mjs";
+import { hashToken, randomToken, pkceChallenge, REQUIRED_SCOPE } from "../lib/security.mjs";
+import { admit, usage } from "../lib/plans.mjs";
 import { handleRequest } from "../api/router.mjs";
 
 if (!databaseConfigured) {
@@ -21,8 +22,12 @@ if (process.env.NODE_ENV === "production" && process.env.MADA_COMMANDER_ALLOW_PR
 
 const oldBase = process.env.MADA_PUBLIC_BASE_URL;
 const oldMode = process.env.NODE_ENV;
+const oldClients = process.env.MADA_OAUTH_CLIENT_IDS;
 const suffix = crypto.randomUUID();
 const marker = "mcp-tenant-test:" + suffix;
+const fixtureClient = marker + ":client";
+const otherClient = marker + ":other-client";
+const fixtureAddress = marker + ":oauth";
 const userA = crypto.randomUUID();
 const userB = crypto.randomUUID();
 const agentA = crypto.randomUUID();
@@ -37,6 +42,7 @@ const googleSubA = marker + ":A";
 const googleSubB = marker + ":B";
 const rateKeys = [
   "mcp-tool:" + userA, "mcp-tool:" + userB,
+  "oauth-token:" + fixtureAddress, "oauth-revoke:" + fixtureAddress,
   "pair-code:" + userA, "pair-code:" + userB,
   "account-delete:" + userA, "account-delete:" + userB,
   "agent-heartbeat:" + agentA, "agent-heartbeat:" + agentB,
@@ -66,6 +72,19 @@ async function rpc(token, name, args = {}) {
   });
   const body = await response.json();
   return { status: response.status, body };
+}
+
+async function oauthForm(route, values) {
+  const response = await fetch(base + route, {
+    method: "POST",
+    headers: {
+      "content-type": "application/x-www-form-urlencoded",
+      "x-forwarded-for": fixtureAddress
+    },
+    body: new URLSearchParams(values),
+    signal: AbortSignal.timeout(5000)
+  });
+  return { status: response.status, body: await response.json() };
 }
 
 async function localApi(route, tokenOrCookie, payload, kind = "agent") {
@@ -198,6 +217,94 @@ try {
   assert.equal(bStatus.body.result.isError, true);
   pass("only the owning agent can complete a job and only its owner can read results");
 
+  // Exercise actual local OAuth token routes without Google credentials, an
+  // external redirect, or a real user session. Never print fixture tokens.
+  process.env.MADA_OAUTH_CLIENT_IDS = [fixtureClient, otherClient].join(",");
+  const redirectUri = "https://example.invalid/mada-ci-callback";
+  const verifier = randomToken(48);
+  const code = randomToken(32);
+  await query(
+    "INSERT INTO mada_oauth_codes(code_hash,user_id,client_id,redirect_uri,code_challenge,scope,resource,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,now()+interval '90 seconds')",
+    [hashToken(code), userA, fixtureClient, redirectUri, pkceChallenge(verifier), [REQUIRED_SCOPE], base]
+  );
+  const grant = {
+    grant_type: "authorization_code", client_id: fixtureClient,
+    redirect_uri: redirectUri, resource: base, code, code_verifier: verifier
+  };
+  for (const wrong of [
+    { code_verifier: randomToken(48) },
+    { redirect_uri: "https://example.invalid/other" },
+    { resource: "https://example.invalid" },
+    { client_id: otherClient }
+  ]) {
+    const result = await oauthForm("/oauth/token", { ...grant, ...wrong });
+    assert.equal(result.status, 400);
+    assert.equal(result.body.error, "invalid_grant");
+  }
+  pass("OAuth rejects mismatched PKCE verifier, redirect, resource and client");
+  const exchanges = await Promise.all([
+    oauthForm("/oauth/token", grant), oauthForm("/oauth/token", grant)
+  ]);
+  assert.deepEqual(exchanges.map(x => x.status).sort(), [200, 400]);
+  const issued = exchanges.find(x => x.status === 200).body;
+  assert.ok(issued.access_token && issued.refresh_token);
+  assert.equal(issued.resource, base);
+  assert.equal(issued.scope, REQUIRED_SCOPE);
+  const tokenStatus = await rpc(issued.access_token, "mada_agent_status");
+  assert.equal(tokenStatus.status, 200);
+  assert.deepEqual(tokenStatus.body.result.structuredContent.agents.map(a => a.name), ["Agent A test"]);
+  pass("OAuth code exchange is single-use even under concurrency and issues an owner-scoped token");
+
+  const refreshGrant = {
+    grant_type: "refresh_token", client_id: fixtureClient,
+    resource: base, refresh_token: issued.refresh_token
+  };
+  for (const wrong of [{ client_id: otherClient }, { resource: "https://example.invalid" }]) {
+    const result = await oauthForm("/oauth/token", { ...refreshGrant, ...wrong });
+    assert.equal(result.status, 400);
+    assert.equal(result.body.error, "invalid_grant");
+  }
+  const refreshes = await Promise.all([
+    oauthForm("/oauth/token", refreshGrant), oauthForm("/oauth/token", refreshGrant)
+  ]);
+  assert.deepEqual(refreshes.map(x => x.status).sort(), [200, 400]);
+  const rotated = refreshes.find(x => x.status === 200).body;
+  assert.ok(rotated.access_token && rotated.refresh_token && rotated.refresh_token !== issued.refresh_token);
+  assert.equal((await oauthForm("/oauth/token", refreshGrant)).status, 400);
+  assert.equal((await rpc(rotated.access_token, "mada_agent_status")).status, 200);
+  pass("refresh rotation binds client and resource, admits one concurrent use and rejects replay");
+  assert.equal((await oauthForm("/oauth/revoke", { client_id: otherClient, token: rotated.access_token })).status, 200);
+  assert.equal((await rpc(rotated.access_token, "mada_agent_status")).status, 200);
+  assert.equal((await oauthForm("/oauth/revoke", { client_id: fixtureClient, token: rotated.access_token })).status, 200);
+  assert.equal((await rpc(rotated.access_token, "mada_agent_status")).status, 401);
+  assert.equal((await oauthForm("/oauth/revoke", { client_id: fixtureClient, token: rotated.refresh_token })).status, 200);
+  assert.equal((await oauthForm("/oauth/token", { ...refreshGrant, refresh_token: rotated.refresh_token })).status, 400);
+  pass("OAuth revocation preserves wrong-client isolation and invalidates owned access and refresh tokens");
+
+  // Real PostgreSQL row locking, without running the counted tool or billing.
+  const beforeA = (await usage(userA)).usage.used;
+  await query(
+    "INSERT INTO mada_monthly_usage(user_id,period,calls) VALUES($1,date_trunc('month',now() AT TIME ZONE 'UTC')::date,9999) ON CONFLICT(user_id,period) DO UPDATE SET calls=excluded.calls",
+    [userB]
+  );
+  const admissions = await Promise.all([admit(userB, "mada_file_info"), admit(userB, "mada_file_info")]);
+  assert.equal(admissions.filter(Boolean).length, 1);
+  assert.equal((await usage(userB)).usage.used, 10000);
+  assert.equal(await admit(userB, "mada_file_info"), false);
+  assert.equal(await admit(userB, "mada_job_status"), true);
+  assert.equal((await usage(userB)).usage.used, 10000);
+  assert.equal((await usage(userA)).usage.used, beforeA);
+  pass("Free quota admits exactly one concurrent final request, exempts job polling and isolates accounts");
+  await query("INSERT INTO mada_subscriptions(user_id,pro_until) VALUES($1,now()+interval '1 day')", [userB]);
+  assert.equal(await admit(userB, "mada_file_info"), true);
+  assert.equal((await usage(userB)).usage.remaining, null);
+  await query("UPDATE mada_subscriptions SET pro_until=now()-interval '1 day' WHERE user_id=$1", [userB]);
+  assert.equal(await admit(userB, "mada_file_info"), false);
+  await query("UPDATE mada_monthly_usage SET period=period-interval '1 month' WHERE user_id=$1", [userB]);
+  assert.equal(await admit(userB, "mada_file_info"), true);
+  assert.equal((await usage(userB)).usage.used, 1);
+  pass("fixture Pro expiry and UTC monthly reset preserve quota rules without any payment");
+
   const revokeForeign = await localApi("/api/agent/revoke", sessionB, { agentId: agentA }, "cookie");
   assert.equal(revokeForeign.status, 404);
   pass("account B cannot revoke account A's agent");
@@ -244,5 +351,6 @@ try {
   if (server) await new Promise(resolve => server.close(resolve));
   if (oldBase === undefined) delete process.env.MADA_PUBLIC_BASE_URL; else process.env.MADA_PUBLIC_BASE_URL = oldBase;
   if (oldMode === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = oldMode;
+  if (oldClients === undefined) delete process.env.MADA_OAUTH_CLIENT_IDS; else process.env.MADA_OAUTH_CLIENT_IDS = oldClients;
   await closePool();
 }

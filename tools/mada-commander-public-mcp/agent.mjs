@@ -1,10 +1,14 @@
 #!/usr/bin/env node
+import { runExtra } from "./lib/workspace.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { createInterface } from "node:readline/promises";
+import { Writable } from "node:stream";
+import { agentDoctor, readToolCatalogue } from "./lib/agent-doctor.mjs";
 import { workspaceList, workspaceRead, workspaceWrite, runApprovedTask, runCommand, runShellCommand, operaStatus, operaTabs, operaNavigate, operaAction, mcpIntegrationCatalog, mcpIntegrationTools, mcpIntegrationCall } from "./lib/agent-operations.mjs";
 
 const HOME = os.homedir();
@@ -14,17 +18,18 @@ const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const MCP_CONFIG_FILE = path.join(STATE_DIR, "mcp-integrations.json");
 const MCP_CONFIG_TEMPLATE = path.join(THIS_DIR, "mcp-integrations.example.json");
 const ALLOWED_PROFILES = new Set(["git_status", "toolchain", "inventory"]);
-const ALLOWED_OPERATIONS = new Set(["workspace_list", "workspace_read", "workspace_write", "run_task", "run_command", "opera_status", "opera_tabs", "opera_navigate", "opera_action", "mcp_integrations", "mcp_tools", "mcp_call"]);
+const ALLOWED_OPERATIONS = new Set(["workspace_list", "workspace_read", "workspace_write", "run_task", "run_command", "opera_status", "opera_tabs", "opera_navigate", "opera_action", "mcp_integrations", "mcp_tools", "mcp_call", "extended"]);
 
 function usage() {
   console.log(
     "Mada Commander local agent (paired workspace and Opera bridge)\n" +
-    "  node agent.mjs pair <https-origin> <one-time-pair-code> [agent-name]\n" +
-    "  node agent.mjs project-add <id> <label> <absolute-project-path>\n" +
-    "  node agent.mjs project-list\n" +
-    "  node agent.mjs run [--once]\n" +
-    "  node agent.mjs status\n" +
-    "  node agent.mjs integration-init | integration-list | integration-tools <server-id>\n\n" +
+    "  mada-commander pair <https-origin>  (paste code into hidden prompt)\n" +
+    "  mada-commander doctor | tools [tool-name]\n" +
+    "  mada-commander project-add <id> <label> <absolute-project-path>\n" +
+    "  mada-commander project-list\n" +
+    "  mada-commander run [--once]\n" +
+    "  mada-commander status\n" +
+    "  mada-commander integration-init | integration-list | integration-tools <server-id>\n\n" +
     "Mada Commander provides both an approved direct-argv executable tool and a full-shell tool for explicit pipes/chaining. Full-shell commands run with the paired local agent user's OS permissions and can modify/delete files or access the network; the workspace is only the starting directory, not a sandbox. Never send secrets in commands and use only with a device and projects you own or are authorized to administer."
   );
 }
@@ -182,6 +187,7 @@ async function processOneJob(config) {
     try {
       const request = job.request && typeof job.request === "object" && !Array.isArray(job.request) ? job.request : {};
       if (ALLOWED_PROFILES.has(job.profile)) result = await runDiagnostic(job.profile, project);
+      else if (job.profile === "extended") result = {operation:request.op,data:await runExtra({...project,agentId:config.agentId},request)};
       else if (job.profile === "workspace_list") result = await workspaceList(project, request.relativeDirectory || "");
       else if (job.profile === "workspace_read") result = await workspaceRead(project, request.relativeFile);
       else if (job.profile === "workspace_write") result = await workspaceWrite(project, request.relativeFile, request.content);
@@ -212,18 +218,19 @@ async function pair(baseArg, code, nameArg) {
   const base = validateBase(baseArg);
   if (!code || code.length < 12) throw new Error("Provide the one-time pairing code from the signed-in Mada Commander website.");
   await fs.mkdir(STATE_DIR, { recursive: true, mode: 0o700 });
+  const paired = await fs.lstat(CONFIG_FILE).catch(error => error.code === "ENOENT" ? null : Promise.reject(error));
+  if (paired) throw Error("An agent configuration already exists. Revoke the old agent and archive its local configuration yourself before pairing a new account.");
   const pairResponse = await api(base, "/api/agent/enroll", null, { pairCode: code, name: String(nameArg || "Mada Commander agent").slice(0, 80) });
-  const existing = await fs.readFile(CONFIG_FILE, "utf8").then(x => JSON.parse(x)).catch(() => null);
   const config = {
     serverBaseUrl: base,
     agentId: pairResponse.agentId,
     agentToken: pairResponse.agentToken,
-    projects: Array.isArray(existing?.projects) ? existing.projects : []
+    projects: []
   };
   await writeConfig(config);
   console.log("Paired successfully. Agent ID: " + config.agentId);
   console.log("Token saved locally with owner-only permissions; it was not printed.");
-  console.log("Add project aliases, then run: node " + THIS_DIR + "/agent.mjs run");
+  console.log("Add project aliases, then run: mada-commander run (or node agent.mjs run in a source checkout).");
 }
 
 async function initMcpIntegrationConfig() {
@@ -239,10 +246,39 @@ async function initMcpIntegrationConfig() {
   console.log("Config location: ~/.config/mada-commander/mcp-integrations.json");
 }
 
+async function promptPairCode() {
+  if (!process.stdin.isTTY) throw Error("Run pairing in your own interactive terminal.");
+  const sink = new Writable({ write(_chunk, _encoding, done) { done(); } });
+  const rl = createInterface({ input: process.stdin, output: sink, terminal: true, historySize: 0 });
+  const abort = new AbortController();
+  rl.on("SIGINT", () => abort.abort());
+  process.stderr.write("Paste your one-time pairing code (hidden): ");
+  try { return (await rl.question("", { signal: abort.signal })).trim(); }
+  finally { rl.close(); process.stderr.write("\n"); }
+}
+
 async function main() {
   const [command, ...args] = process.argv.slice(2);
   if (!command || command === "help" || command === "--help") return usage();
-  if (command === "pair") return pair(args[0], args[1], args[2]);
+  if (command === "pair") {
+    const base = validateBase(args[0]);
+    return pair(base, args[1] || await promptPairCode(), args[2]);
+  }
+  if (command === "doctor") {
+    console.log(JSON.stringify(await agentDoctor(), null, 2));
+    return;
+  }
+  if (command === "tools") {
+    const c = await readToolCatalogue();
+    if (args[0]) {
+      const tool = c.tools.find(t=>t.name===args[0]);
+      if (!tool) throw Error("Unknown tool name; run mada-commander tools");
+      console.log(JSON.stringify(tool, null, 2));
+    } else {
+      console.log(JSON.stringify({ version:c.version, catalogueCount:c.tools.length, tools:c.tools.map(t=>({name:t.name,description:t.description})) }, null, 2));
+    }
+    return;
+  }
   if (command === "project-add") return addProject(args[0], args[1], args.slice(2).join(" "));
   if (command === "integration-init") return initMcpIntegrationConfig();
   if (command === "integration-list") {

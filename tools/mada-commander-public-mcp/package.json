@@ -11,6 +11,11 @@
     "build": "npm run verify && node scripts/build-output.mjs",
     "start": "node server.mjs",
     "test": "node --test tests/*.test.mjs",
+    "test:media": "node --test tests/media-local.mjs",
+    "test:android": "node --test tests/android-local.mjs",
+    "test:native": "node --test tests/native-local.mjs",
+    "test:browser": "node --test tests/browser-local.mjs",
+    "test:installer": "node scripts/test-agent-install.mjs",
     "migrate": "node scripts/migrate.mjs",
     "audit": "node scripts/audit-public-boundary.mjs",
     "verify": "npm run audit && npm test",
@@ -18,6 +23,15 @@
     "smoke:production": "node scripts/smoke-production.mjs"
   },
   "dependencies": {
-    "pg": "^8.16.3"
+    "parse5": "8.0.0",
+    "pdf-lib": "1.17.1",
+    "pg": "^8.16.3",
+    "saxes": "6.0.0",
+    "typescript": "5.9.3",
+    "yauzl": "3.4.0",
+    "yazl": "3.3.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3"
   }
 }

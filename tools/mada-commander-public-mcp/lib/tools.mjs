@@ -1,3 +1,6 @@
+import { extraByName, extraTools, validateExtra } from "./catalog.mjs";
+import { usage } from "./plans.mjs";
+import { redactSensitiveStructured } from "./security.mjs";
 import crypto from "node:crypto";
 import { query } from "./db.mjs";
 import { redactSensitive, REQUIRED_SCOPE, isSafeProjectAlias } from "./security.mjs";
@@ -246,9 +249,9 @@ export const PUBLIC_TOOLS = Object.freeze([
         jobId: { type: "string" },
         projectId: { type: "string" },
         projectName: { type: "string" },
-        profile: { type: "string", enum: ["git_status", "toolchain", "inventory", "workspace_list", "workspace_read", "workspace_write", "run_task", "run_command", "opera_status", "opera_tabs", "opera_navigate", "opera_action", "mcp_integrations", "mcp_tools", "mcp_call"] },
+        profile: { type: "string", enum: ["git_status", "toolchain", "inventory", "workspace_list", "workspace_read", "workspace_write", "run_task", "run_command", "opera_status", "opera_tabs", "opera_navigate", "opera_action", "mcp_integrations", "mcp_tools", "mcp_call", "extended","run_shell"] },
         status: { type: "string", enum: ["queued", "running", "succeeded", "failed", "cancelled"] },
-        result: { anyOf: [diagnosticResult, { type: "null" }] },
+        result: { anyOf: [diagnosticResult, {type:"object", properties:{operation:{type:"string"},data:{type:"object"}},required:["operation","data"],additionalProperties:false}, { type: "null" }] },
         error: { type: "string" }
       },
       required: ["jobId", "projectId", "projectName", "profile", "status", "result", "error"],
@@ -542,7 +545,8 @@ export const PUBLIC_TOOLS = Object.freeze([
     },
     securitySchemes: oauth,
     annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: true }
-  }
+  },
+  ...extraTools
 ]);
 
 function asResult(data, text) {
@@ -556,7 +560,7 @@ async function enqueueProjectOperation(principal, args, operation, request = {},
   if (!/^[0-9a-f-]{36}$/i.test(String(args?.agentId || ""))) {
     return { content: [{ type: "text", text: "Invalid agent ID. Choose the agentId returned by mada_list_projects." }], isError: true };
   }
-  if (!["workspace_list","workspace_read","workspace_write","run_task","run_command","opera_status","opera_tabs","opera_navigate","opera_action","mcp_integrations","mcp_tools","mcp_call"].includes(operation)) {
+  if (!["workspace_list","workspace_read","workspace_write","run_task","run_command","opera_status","opera_tabs","opera_navigate","opera_action","mcp_integrations","mcp_tools","mcp_call","extended"].includes(operation)) {
     return { content: [{ type: "text", text: "Operation is not allowed." }], isError: true };
   }
   const serialized = JSON.stringify(request);
@@ -603,6 +607,24 @@ export function authChallenge(base, error = "invalid_token") {
 export async function executePublicTool(name, args, principal) {
   if (!principal?.userId || !Array.isArray(principal.scope) || !principal.scope.includes(REQUIRED_SCOPE)) {
     return { content: [{ type: "text", text: "The access token is missing the required scope." }], isError: true };
+  }
+
+  if (extraByName.has(name)) {
+    const fail = text => ({isError:true,content:[{type:"text",text}]});
+    if(!validateExtra(name,args)) return fail("Invalid arguments for "+name);
+    const op=name.slice(5);
+    if(op==="support"){
+      const support="Check mada_agent_status, then mada_list_projects. If offline check local pairing and heartbeat. Poll mada_job_status for queued work. Use mada_usage to check your UTC month or mada_history to review calls. Never share credentials.";
+      return asResult({support},support);
+    }
+    if(op==="usage"||op==="history"){
+      const data=(await usage(principal.userId))[op];
+      return asResult({[op]:data},JSON.stringify(data));
+    }
+    const {projectId,agentId,...fields}=args;
+    if(Object.values(fields).some(v=>typeof v==="string"&&redactSensitive(v,120000)!==v))return fail("Sensitive input blocked.");
+    if(op==="click"&&(!/^[A-Za-z0-9_-]{1,100}$/.test(fields.tabId)||!fields.selector.trim()))return fail("Invalid tab or selector.");
+    return enqueueProjectOperation(principal,{projectId,agentId},"extended",{op,args:fields},op);
   }
 
   switch (name) {
@@ -838,6 +860,5 @@ function safePublicResult(value) {
   if (typeof result === "string") {
     try { result = JSON.parse(result); } catch { result = redactSensitive(result); }
   }
-  const json = redactSensitive(result);
-  try { return JSON.parse(json); } catch { return json; }
+  return redactSensitiveStructured(result);
 }

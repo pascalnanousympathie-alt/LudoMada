@@ -1,3 +1,9 @@
+# Current public candidate annotation rationales
+
+Use the exact per-tool matrix in [PUBLIC_TOOL_ANNOTATIONS.md](../mada-commander-public-mcp/PUBLIC_TOOL_ANNOTATIONS.md) for the 190-tool candidate. The historical private-server summary below is not the public catalogue or proof of publication. Verify the deployed scan before submitting annotations.
+
+---
+
 # Tool annotation rationales — current private server
 
 The machine-readable policy is in ../personal-mcp-commander/publication-policy.mjs. The private server advertises the three booleans to MCP clients; the accompanying rationales are for a future human review and do not enforce permissions.
