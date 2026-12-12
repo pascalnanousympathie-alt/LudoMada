@@ -26,3 +26,12 @@ test("positive and negative review cases must be complete and reference advertis
  const repeated=structuredClone(cases);repeated.negative[0].tools_triggered="mada_list_projects, mada_list_projects";
  assert.ok(inspect(matrix,repeated).issues.some(x=>x.includes("negative case 1 repeats tool")));
 });
+
+test("annotation tables are interpreted by header rather than column position",()=>{
+ const compact="| Tool | readOnlyHint | destructiveHint | openWorldHint | Rationale |";
+ assert.ok(matrix.includes(compact));
+ const changed=matrix.replace(compact,"| Tool | readOnlyHint | openWorldHint | destructiveHint | Rationale |");
+ assert.ok(inspect(changed).issues.some(x=>x.includes("annotation mismatch: mada_write_chunk openWorldHint")));
+ const malformed=matrix.replace(compact,"| Tool | readOnlyHint | destructiveHint | destructiveHint | Rationale |");
+ assert.ok(inspect(malformed).issues.includes("invalid annotation table header"));
+});
