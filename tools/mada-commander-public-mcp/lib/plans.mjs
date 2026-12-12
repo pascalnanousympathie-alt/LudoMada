@@ -1,8 +1,11 @@
 import { query, withTransaction } from "./db.mjs";
+import {papiSandboxConfig} from "./papi-client.mjs";
 
 export const FREE = 10000;
 const period = "date_trunc('month',now() AT TIME ZONE 'UTC')::date";
-const active = "EXISTS(SELECT 1 FROM mada_subscriptions WHERE user_id=$1 AND pro_until>now())";
+const active = () => papiSandboxConfig()
+  ? "(EXISTS(SELECT 1 FROM mada_subscriptions WHERE user_id=$1 AND pro_until>now()) OR EXISTS(SELECT 1 FROM mada_papi_attempts WHERE user_id=$1 AND status='paid' AND entitlement_until>now()))"
+  : "EXISTS(SELECT 1 FROM mada_subscriptions WHERE user_id=$1 AND pro_until>now())";
 const freeTools = new Set([
   "mada_usage",
   "mada_history",
@@ -21,7 +24,7 @@ export async function admit(user, name, sql = query) {
     VALUES($1,${period},1,jsonb_build_array(jsonb_build_object('tool',$2::text,'at',now())))
     ON CONFLICT(user_id,period) DO UPDATE SET calls=u.calls+1,
       recent=(excluded.recent || u.recent) - 50
-    WHERE u.calls<$3 OR ${active} RETURNING calls`,
+    WHERE u.calls<$3 OR ${active()} RETURNING calls`,
     [user, name, FREE],
   );
   return r.rows.length === 1;
@@ -30,7 +33,7 @@ export async function usage(user, sql = query) {
   const {
     rows: [r],
   } = await sql(
-    `SELECT ${active} AS pro, coalesce(u.calls,0) AS used,
+    `SELECT ${active()} AS pro, coalesce(u.calls,0) AS used,
     to_char(${period},'YYYY-MM') AS month,coalesce(u.recent,'[]'::jsonb) AS recent,
     (${period}+interval '1 month') AT TIME ZONE 'UTC' AS reset_at
     FROM (SELECT 1) singleton LEFT JOIN mada_monthly_usage u ON u.user_id=$1 AND u.period=${period}`,

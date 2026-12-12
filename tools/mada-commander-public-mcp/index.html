@@ -37,7 +37,7 @@ main{max-width:900px;margin:auto;padding:56px 28px 72px;min-height:calc(100vh - 
 </section><section class="card" id="accountControls" style="margin-top:14px"><h2>Account and privacy</h2><p>You can sign out or permanently delete your Mada Commander public-service account. Account deletion revokes agents and removes the public-service account records and jobs; it does not delete the local project files on your device.</p><button class="btn danger hidden" id="deleteAccount" type="button">Delete my account and public-service data</button></section></section>
 <section data-page="plans" id="plans" hidden class="stack"><div class="page-title"><div class="kicker">Subscription</div><h1>Plans &amp; payment</h1></div><section class="grid plans" aria-label="Monthly plans">
 <article class="card"><h2>Free</h2><div class="price">10,000 <small>requests / month</small></div><p>Per account across paired devices. Resets on the first day of each month at 00:00 UTC.</p></article>
-<article class="card"><h2>Pro</h2><div class="price">$10 <small>USD / month</small></div><p>Unlimited monthly requests. Security checks, rate limits and per-operation limits still apply.</p><button type="button" class="btn primary hidden" id="upgrade">Try test checkout</button><span class="status" id="billingNotice">Preview only. No live charges.</span></article>
+<article class="card"><h2>Pro</h2><div class="price">$10 <small>USD / month</small></div><p>Unlimited monthly requests. Security checks, rate limits and per-operation limits still apply.</p><div id="papiOptions" class="hidden"><label for="papiProvider" class="label">Sandbox payment method</label><select id="papiProvider"><option value="MVOLA">MVola</option><option value="ORANGE_MONEY">Orange Money</option><option value="AIRTEL_MONEY">Airtel Money</option><option value="BRED">BRED</option></select><p class="status" id="papiAmount"></p></div><button type="button" class="btn primary hidden" id="upgrade">Try test checkout</button><span class="status" id="billingNotice">Payment not activated. Sandbox only.</span></article>
 </section><section id="meter" class="card hidden" aria-live="polite"><h2>My usage</h2><div id="usage"></div><p class="status">Job polling, usage, history, help and cleanup are free. All other authenticated calls count once admitted, including failed operations.</p><button class="btn" id="refreshUsage">Refresh usage</button></section></section>
 <section data-page="help" id="help" hidden class="stack"><div class="page-title"><div class="kicker">Support</div><h1>Help &amp; status</h1></div><section class="card" id="readiness" aria-live="polite" style="margin-top:14px">
 <div class="row" style="justify-content:space-between"><h2>Live service status</h2><span class="pill warn" id="readinessBadge">NOT READY</span></div>
@@ -111,15 +111,25 @@ async function api(url,method="GET",body){
  if(!response.ok)throw new Error(data.error_description||data.error||("HTTP "+response.status));
  return data;
 }
+let papiConfigured=false;
 async function loadPlan(action){
  $("upgrade").disabled=true;
  try{
-  const d=action?await api("/api/plan","POST",{action}):await api("/api/plan");
-  if(d.url && new URL(d.url).origin==="https://checkout.stripe.com"){location.assign(d.url);return;}
+  const d=action?await api("/api/plan","POST",{action,...(papiConfigured&&action==="checkout"?{provider:$("papiProvider").value}:{})}):await api("/api/plan");
+  if(d.url){
+   const u=new URL(d.url);
+   const allowed=d.papi?["https://payment-form.papi.mg","https://pay.papi.mg","https://link.papi.mg"].includes(u.origin)&&!u.username&&!u.password&&!u.search&&!u.hash:u.origin==="https://checkout.stripe.com";
+   if(!allowed)throw Error("Invalid checkout URL");
+   location.assign(u.href);return;
+  }
   $("usage").textContent=d.plan+" · "+d.month+" UTC · "+d.used.toLocaleString("en-US")+" requests · "+(d.remaining===null?"Unlimited":d.remaining.toLocaleString("en-US")+" remaining");
-  $("upgrade").classList.toggle("hidden",!d.testBilling||d.plan==="Pro");
-  $("billingNotice").textContent=d.testBilling?"Stripe test mode. No real charges.":"Preview only. No live charges.";
-  $("refreshUsage").onclick=()=>loadPlan(d.testBilling?"refresh":null);
+  papiConfigured=Boolean(d.papi);
+  $("papiOptions").classList.toggle("hidden",!papiConfigured||d.plan==="Pro");
+  $("papiAmount").textContent=papiConfigured?d.papi.amountMGA.toLocaleString("en-US")+" MGA · one-month sandbox pass (not automatic renewal)":"";
+  $("upgrade").classList.toggle("hidden",!(d.testBilling||papiConfigured)||d.plan==="Pro");
+  $("upgrade").textContent=papiConfigured?"Pay with Papi (sandbox)":"Try test checkout";
+  $("billingNotice").textContent=papiConfigured?(d.status==="confirming"?"Awaiting signed confirmation. No live charge.":d.status==="blocked"||d.status==="creating"?"Payment requires reconciliation. Do not retry with another method.":"Papi sandbox only. No real charges."):d.testBilling?"Stripe test mode. No real charges.":"Payment not activated. Sandbox only.";
+  $("refreshUsage").onclick=()=>loadPlan(d.testBilling||papiConfigured?"refresh":null);
  }catch{$("usage").textContent="Plan unavailable. Refresh to retry.";}
  finally{$("upgrade").disabled=false;}
 }
@@ -140,12 +150,14 @@ async function refreshSession(){
   $("meter").classList.toggle("hidden",!signedIn);
   $("upgrade").classList.add("hidden");
   if(signedIn){
-   const returned=new URLSearchParams(location.search).get("billing")==="return";
+   const returned=new URLSearchParams(location.search).get("billing")==="return"||new URLSearchParams(location.search).get("payment")==="papi-success";
    await loadPlan(returned?"refresh":null);
    await refreshAgents();await refreshConnections();}
   else{
    $("agentsStatus").textContent="Sign in to view or revoke your own agents.";
    $("refreshConnections").disabled=true;
+   $("papiOptions").classList.add("hidden");
+   papiConfigured=false;
    $("connectionsStatus").textContent="Sign in to view your authorized applications.";
    $("oauthConnections").replaceChildren();
   }

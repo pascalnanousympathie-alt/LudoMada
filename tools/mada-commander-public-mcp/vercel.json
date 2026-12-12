@@ -9,6 +9,7 @@
   },
   "rewrites": [
     { "source": "/api/plan", "destination": "/api/router?route=plan" },
+    { "source": "/api/webhooks/papi", "destination": "/api/router?route=papi-webhook" },
     {
       "source": "/.well-known/openai-apps-challenge",
       "destination": "/api/router?route=domain-challenge"
