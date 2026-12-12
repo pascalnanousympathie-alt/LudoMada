@@ -14,6 +14,7 @@
     "test:media": "node --test tests/media-local.mjs",
     "test:android": "node --test tests/android-local.mjs",
     "test:native": "node --test tests/native-local.mjs",
+    "test:browser": "node --test tests/browser-local.mjs",
     "migrate": "node scripts/migrate.mjs",
     "audit": "node scripts/audit-public-boundary.mjs",
     "verify": "npm run audit && npm test",

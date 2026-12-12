@@ -165,4 +165,18 @@ Queued operations change queue state. Account summaries only read data.
 |`mada_system_cpu_info`|false|false|false|Report local CPU architecture, logical processor count and available parallelism. Queue on a paired agent and poll mada_job_status.|
 |`mada_system_disk_usage`|false|false|false|Report total and available capacity of the filesystem containing the registered project directory. Queue on a paired agent and poll mada_job_status.|
 |`mada_system_shell_inventory`|false|false|false|Discover native shell executable availability for the paired operating system without executing shell commands. Queue on a paired agent and poll mada_job_status.|
+|`mada_browser_preview_start`|false|true|false|Start a private Chromium QA session from a bounded local website snapshot. No existing browser profile or public URL; local opt-in required. Queue on a paired agent and poll mada_job_status.|
+|`mada_browser_preview_status`|false|false|false|Inspect an owned private browser QA session and its current viewport. Queue on a paired agent and poll mada_job_status.|
+|`mada_browser_preview_close`|false|true|false|Close an owned private QA browser and release its temporary profile. Queue on a paired agent and poll mada_job_status.|
+|`mada_browser_snapshot`|false|false|false|Read bounded rendered text, visible controls and title from an owned private local preview. Queue on a paired agent and poll mada_job_status.|
+|`mada_browser_click`|false|true|false|Click an unambiguous visible nonsensitive button or local link using real browser mouse input in an owned preview. Queue on a paired agent and poll mada_job_status.|
+|`mada_browser_fill`|false|true|false|Fill a nonsensitive text input in an owned local QA preview and dispatch input/change events. Queue on a paired agent and poll mada_job_status.|
+|`mada_browser_select`|false|true|false|Select an existing nonsensitive option in an owned local QA preview. Queue on a paired agent and poll mada_job_status.|
+|`mada_browser_scroll`|false|true|false|Scroll an owned local QA viewport by bounded pixel offsets. Queue on a paired agent and poll mada_job_status.|
+|`mada_browser_viewport`|false|true|false|Change the owned local QA browser viewport. Queue on a paired agent and poll mada_job_status.|
+|`mada_browser_screenshot`|false|true|false|Capture only the owned local QA preview into a new workspace PNG; never capture the existing desktop or browser. Queue on a paired agent and poll mada_job_status.|
+|`mada_browser_console`|false|false|false|Inspect bounded browser warning/error counts without returning raw console values. Queue on a paired agent and poll mada_job_status.|
+|`mada_browser_network`|false|false|false|Inspect local snapshot resource outcomes and blocked external request counts without headers or credential values. Queue on a paired agent and poll mada_job_status.|
+|`mada_browser_accessibility`|false|false|false|Inspect bounded computed browser accessibility roles and names, excluding field values. Queue on a paired agent and poll mada_job_status.|
+|`mada_browser_responsive_test`|false|true|false|Measure layout overflow and image loading at phone, tablet and desktop viewports, then restore the original viewport. Queue on a paired agent and poll mada_job_status.|
 |`mada_support`|true|false|false|Explain how to diagnose a disconnected agent, failed job or quota issue.|

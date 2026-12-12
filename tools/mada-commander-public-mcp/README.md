@@ -6,7 +6,7 @@ This is a new, least-privilege service separate from `tools/personal-mcp-command
 
 ## Public feature boundary
 
-This branch defines 140 OAuth-scoped tools. The deployed baseline has 18. Apply the updated schema to a dedicated test database, update the local agent and test the server together before rollout. Old agents cannot execute the extended jobs. The full list is in PUBLIC_TOOL_ANNOTATIONS.md.
+This branch defines 154 OAuth-scoped tools. The deployed baseline has 18. Apply the updated schema to a dedicated test database, update the local agent and test the server together before rollout. Old agents cannot execute the extended jobs. The full list is in PUBLIC_TOOL_ANNOTATIONS.md.
 
 ### Workspace extensions
 
@@ -46,6 +46,10 @@ Twelve Android tools discover the paired agent's SDK, scaffold a new dependency-
 ### Native software factory and system diagnostics
 
 The 18 native tools provide project build inventory, bounded C/C++/Rust/Java checks and single-file builds, freestanding C-to-Wasm compilation, Python AST/import inspection, native executable headers and JAR directory inspection, and memory/CPU/disk/shell diagnostics. The compiler operations require explicit local opt-in MADA_ENABLE_NATIVE_BUILD=1. Native compilers are not an OS sandbox: enable them only for reviewed, trusted source. Builds snapshot source, use fixed executable options without a shell, omit application credentials from child environments, disable Java annotation processing, limit output and time, and never execute compiled artifacts. Published artifacts must have a new destination and a verified SHA-256. The native compiler must already exist on the device; the factory does not install tools, execute project build scripts, cross-compile to arbitrary platforms or create MSI/DMG packages. Linux/Android/macOS use .bin native output; Windows compiler availability is detected but not established by Termux tests. JARs and native binaries are inspected without execution. Python parsing uses a fixed isolated AST parser. System shell availability does not imply native PTY or ConPTY support. Use npm run test:native for actual compiler integration tests.
+
+### Private browser QA
+
+Fourteen browser tools run Chromium with a new temporary profile and a private CDP pipe, never attaching to the user's existing browser or desktop. Local opt-in MADA_ENABLE_BROWSER_QA=1 is required; the agent owner may set an absolute MADA_CHROMIUM_EXECUTABLE to an installed browser. A bounded static project snapshot (160 files, 12 MiB) serves requests at a reserved preview origin through CDP interception; protected paths, linked files and source rejected by the credential filter are excluded. No actual public URL, login session, clipboard, file input or production form submission is exposed. The enableLocalJs boolean controls whether local JavaScript is allowed; enable it only for reviewed trusted projects. CSP, a private profile, request interception and DNS restrictions limit network activity but are not an OS-level sandbox. The tools inspect rendered text and accessibility, click visible local controls, fill ordinary fields, select options, scroll, resize, test responsive overflow, capture a new PNG and report resource outcomes and console counts. The session is owned by one paired project, expires after ten minutes of inactivity, and is closed independently of the user's existing browser. External links and sensitive controls are refused; screenshot is of the private preview only. Use npm run test:browser for actual Chromium integration tests. Native desktop mouse/keyboard and arbitrary public-browser workflows are not established by these tests.
 
 ### Plans and testing
 
@@ -176,7 +180,7 @@ sv restart mada-commander
 tail -n 80 "$PREFIX/var/log/sv/mada-commander/current"
 ```
 
-A current heartbeat is considered connected for 90 seconds. Server-side runtime monitoring runs every 15 minutes and checks both production aliases for health, MCP initialization, the expected 140-tool catalog after rollout, and that the Google OAuth configuration/database path fails closed for a deliberately invalid authorization transaction. The canary does not create persistent OAuth state rows and does not pretend to complete an actual user consent or token exchange; those require a dedicated end-to-end test account/approval path.
+A current heartbeat is considered connected for 90 seconds. Server-side runtime monitoring runs every 15 minutes and checks both production aliases for health, MCP initialization, the expected 154-tool catalog after rollout, and that the Google OAuth configuration/database path fails closed for a deliberately invalid authorization transaction. The canary does not create persistent OAuth state rows and does not pretend to complete an actual user consent or token exchange; those require a dedicated end-to-end test account/approval path.
 
 OAuth server failures now include a generated `x-request-id` and a redacted route-stage event. Use that ID to correlate a failure in Vercel logs. Never add OAuth codes, tokens, cookies, client secrets, or full callback URLs to logs or issue reports.
 
