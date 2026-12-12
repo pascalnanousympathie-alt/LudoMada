@@ -10,6 +10,9 @@ This branch defines 44 OAuth-scoped tools. The deployed baseline has 18. Apply t
 
 ### Workspace extensions
 
+- Source references such as `const apiKey = process.env.OPENAI_API_KEY;` and unquoted null/undefined initializers are preserved when the whole declaration is a simple reference. Literal credential assignments still follow the redaction rules. Use local environment/provider configuration for real values; do not send keys, passwords, OTPs or private files through the public MCP. Compound expressions and incomplete snippets remain conservatively filtered.
+- The original `mada_workspace_read` returns a preview of up to 6,000 UTF-16 units with an accurate truncation flag. For larger source files, use `mada_read_chunk`. No change is made to the secret-file boundary, OAuth, browser permissions, or device ownership.
+
 - Use mada_file_info and mada_checksum before editing. For UTF-8 text up to 1,000,000 bytes, call mada_read_chunk from offset 0 until nextOffset is null. Check redaction before editing. For mada_write_chunk send up to 5,000 UTF-16 units per chunk, starting with uploadId=new, offset=0 and expected set to the original SHA-256 or new. Reuse the returned uploadId and nextOffset with the same expected revision. Only final=true publishes the file. Keep the same agent running throughout.
 - Additional tools provide multi-file previews, unique block replacement, directory creation, copy, move, recursive literal searches with paginated snapshots, Latin text PDF creation and PDF metadata. Uploads and searches expire after ten minutes.
 - Inspect the Opera tab before and after mada_click. A scheduled click does not guarantee the page completed the action.

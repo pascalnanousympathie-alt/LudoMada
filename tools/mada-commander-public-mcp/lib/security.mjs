@@ -92,7 +92,15 @@ export function redactSensitive(value, limit = 6000) {
     .replace(/\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/-]+=*/gi, match => match.split(/\s+/, 1)[0] + " [REDACTED]")
     .replace(
       /(?<![A-Za-z0-9_.-])(["']?[A-Za-z0-9_.-]*(?:authorization|access[_ -]?token|refresh[_ -]?token|client[_ -]?secret|secret|api[_ -]?key|private[_ -]?key|service[_ -]?role[_ -]?key|database[_ -]?(?:url|uri)|connection[_ -]?string|credential(?:s)?|pairing[_ -]?code|cookie|password|token|(?:^|[_-])key)[A-Za-z0-9_.-]*["']?\s*[:=]\s*)(?:"([^"\r\n]*)"|'([^'\r\n]*)'|([^\s,"'&}]+))/gi,
-      (_match, prefix, doubleQuoted, singleQuoted) => {
+      (match, prefix, doubleQuoted, singleQuoted, unquoted, offset, source) => {
+        // Preserve exact source declarations containing a reference, never a value.
+        // Quoted literals and compound expressions still follow the normal filters.
+        if (unquoted !== undefined && !/[\r\n]/.test(match)) {
+          const start = source.lastIndexOf("\n", offset - 1) + 1;
+          const end = source.indexOf("\n", offset + match.length);
+          const line = source.slice(start, end === -1 ? source.length : end);
+          if (/^[ \t]*(?:const|let|var)[ \t]+[A-Za-z_$][A-Za-z0-9_$]{0,79}[ \t]*=[ \t]*(?:process\.env\.[A-Z][A-Z0-9_]{0,79}|null|undefined)[ \t]*;?[ \t]*\r?$/.test(line)) return match;
+        }
         if (doubleQuoted !== undefined) return prefix + '"[REDACTED]"';
         if (singleQuoted !== undefined) return prefix + "'[REDACTED]'";
         return prefix + "[REDACTED]";
