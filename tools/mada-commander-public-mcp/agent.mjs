@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
 import { agentDoctor, readToolCatalogue } from "./lib/agent-doctor.mjs";
+import { AgentRequestError, retryAfter, runAgentConnection } from "./lib/agent-connection.mjs";
 import { workspaceList, workspaceRead, workspaceWrite, runApprovedTask, runCommand, runShellCommand, operaStatus, operaTabs, operaNavigate, operaAction, mcpIntegrationCatalog, mcpIntegrationTools, mcpIntegrationCall } from "./lib/agent-operations.mjs";
 
 const HOME = os.homedir();
@@ -27,7 +28,7 @@ function usage() {
     "  mada-commander doctor | tools [tool-name]\n" +
     "  mada-commander project-add <id> <label> <absolute-project-path>\n" +
     "  mada-commander project-list\n" +
-    "  mada-commander run [--once]\n" +
+    "  mada-commander run [--once]  (auto-reconnect while running)\n" +
     "  mada-commander status\n" +
     "  mada-commander integration-init | integration-list | integration-tools <server-id>\n\n" +
     "Mada Commander provides both an approved direct-argv executable tool and a full-shell tool for explicit pipes/chaining. Full-shell commands run with the paired local agent user's OS permissions and can modify/delete files or access the network; the workspace is only the starting directory, not a sandbox. Never send secrets in commands and use only with a device and projects you own or are authorized to administer."
@@ -59,21 +60,27 @@ async function api(base, route, token, payload) {
   const headers = { accept: "application/json" };
   if (payload !== undefined) headers["content-type"] = "application/json";
   if (token) headers.authorization = "Bearer " + token;
-  const response = await fetch(base + route, {
-    method: payload === undefined ? "GET" : "POST",
-    headers,
-    body: payload === undefined ? undefined : JSON.stringify(payload),
-    signal: AbortSignal.timeout(12_000)
-  });
-  const text = await response.text();
-  let body = {};
-  try { body = text ? JSON.parse(text) : {}; } catch {}
-  if (!response.ok) {
-    const message = response.status === 401 ? "Agent token rejected or revoked."
-      : response.status === 429 ? "Server rate limit reached; retry later."
-      : "Mada Commander public request failed (HTTP " + response.status + ").";
-    throw new Error(message);
+  let response;
+  try{
+    response=await fetch(base + route,{
+      method:payload===undefined?"GET":"POST",headers,
+      body:payload===undefined?undefined:JSON.stringify(payload),
+      redirect:"error",signal:AbortSignal.timeout(12000)
+    });
+  }catch{throw new AgentRequestError("Service unreachable or connection timed out.");}
+  if(!response.ok){
+    const message=response.status===401||response.status===403
+      ?"Agent token rejected or revoked. Reconnect stopped; check your authorization."
+      :response.status===429?"Server rate limit reached."
+      :"Mada Commander public request failed (HTTP "+response.status+").";
+    // Do not log or parse an arbitrary error body containing remote data.
+    if(response.body)await response.body.cancel().catch(()=>{});
+    throw new AgentRequestError(message,response.status,retryAfter(response.headers.get("retry-after")));
   }
+  let body;
+  try{body=await response.json();}
+  catch{throw new AgentRequestError("Incomplete or invalid service response.");}
+  if(!body||typeof body!=="object"||Array.isArray(body))throw new AgentRequestError("Invalid service response.");
   return body;
 }
 
@@ -176,9 +183,10 @@ async function heartbeat(config) {
   await api(config.serverBaseUrl, "/api/agent/heartbeat", config.agentToken, { projects });
 }
 
-async function processOneJob(config) {
+async function claimAndExecute(config) {
   const answer = await api(config.serverBaseUrl, "/api/agent/poll", config.agentToken, {});
-  if (!answer.job) return false;
+  if (!Object.hasOwn(answer,"job")) throw new AgentRequestError("Invalid polling response.");
+  if (answer.job===null) return null;
   const job = answer.job;
   // Resolve project aliases locally. The public server cannot pass arbitrary paths or commands.
   const project = (config.projects || []).find(p => p.projectId === job.projectId);
@@ -209,9 +217,7 @@ async function processOneJob(config) {
       status = "failed";
     }
   }
-  await api(config.serverBaseUrl, "/api/agent/complete", config.agentToken, { jobId: job.jobId, status, result });
-  console.log("Finished approved diagnostic job " + job.jobId + " (" + status + ").");
-  return true;
+  return {jobId:job.jobId,status,result};
 }
 
 async function pair(baseArg, code, nameArg) {
@@ -304,75 +310,31 @@ async function main() {
     return;
   }
   if (command === "run") {
-    const config = await readConfig();
-    const once = args.includes("--once");
-    const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-    let heartbeatInFlight = false;
-    let tokenRevoked = false;
-    let heartbeatTimer = null;
-    let retryCount = 0;
-
-    async function sendHeartbeat() {
-      if (heartbeatInFlight || tokenRevoked) return;
-      heartbeatInFlight = true;
-      try {
-        await heartbeat(config);
-      } catch (error) {
-        if (String(error?.message || "").includes("Agent token rejected or revoked")) {
-          tokenRevoked = true;
-          if (heartbeatTimer) clearInterval(heartbeatTimer);
+    const config=await readConfig();
+    const once=args.includes("--once");
+    let pending=null;
+    console.log("Mada Commander agent started. Automatic reconnect is enabled while this process runs.");
+    await runAgentConnection({
+      once,
+      heartbeat:()=>heartbeat(config),
+      poll:async()=>{
+        // Keep a single completed result in memory across network retries.
+        // Never rerun a local operation merely because its upload failed.
+        if(!pending)pending=await claimAndExecute(config);
+        if(!pending)return;
+        let ack;
+        try{
+          ack=await api(config.serverBaseUrl,"/api/agent/complete",config.agentToken,pending);
+        }catch(error){
+          if(error instanceof AgentRequestError && [404,409].includes(error.status))
+            throw new AgentRequestError("Job result acknowledgement is uncertain. Check the server job status; the local operation will not be replayed.",error.status);
+          throw error;
         }
-        throw error;
-      } finally {
-        heartbeatInFlight = false;
+        if(ack.ok!==true)throw new AgentRequestError("Job result acknowledgement incomplete.");
+        console.log("Finished approved diagnostic job "+pending.jobId+" ("+pending.status+").");
+        pending=null;
       }
-    }
-
-    console.log("Mada Commander agent started. Heartbeat runs independently every 30 seconds; approved jobs are polled every 15 seconds.");
-    try {
-      await sendHeartbeat();
-      console.log("Initial heartbeat confirmed.");
-    } catch (error) {
-      console.error("Initial heartbeat failed; the agent will retry while connectivity recovers:", error.message || "network_error");
-    }
-
-    if (!once) {
-      heartbeatTimer = setInterval(() => {
-        void sendHeartbeat().catch(error => {
-          if (!tokenRevoked) console.error("Agent heartbeat failed:", error.message || "network_error");
-        });
-      }, 30_000);
-    }
-
-    try {
-      do {
-        let pollFailed = false;
-        try {
-          await processOneJob(config);
-          retryCount = 0;
-        } catch (error) {
-          const message = String(error?.message || "network_error");
-          console.error("Agent loop error:", message);
-          if (message.includes("Agent token rejected or revoked")) {
-            tokenRevoked = true;
-            break;
-          }
-          pollFailed = true;
-          retryCount = Math.min(retryCount + 1, 4);
-        }
-
-        if (once || tokenRevoked) break;
-        // Recover from transient network/server failures without hammering the API.
-        // Heartbeats continue on their independent timer during this backoff.
-        const delayMs = pollFailed ? Math.min(15_000 * (2 ** Math.max(0, retryCount - 1)), 120_000) : 15_000;
-        await sleep(delayMs);
-      } while (!tokenRevoked);
-    } finally {
-      if (heartbeatTimer) clearInterval(heartbeatTimer);
-    }
-    if (tokenRevoked) {
-      console.error("This agent was revoked or its token is no longer valid. Stop here and remove the local agent configuration if you no longer need it.");
-    }
+    });
     return;
   }
   usage();

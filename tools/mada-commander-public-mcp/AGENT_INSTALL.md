@@ -37,3 +37,23 @@ database code. Download integrity can be checked against the published SHA-256
 manifest; this is a checksum, not an independent signature. Never install from
 an untrusted mirror. No dependencies, billing, provider accounts, or
 background services are activated by doctor.
+
+## Automatic reconnection (v0.1.1)
+
+Start the installed agent with the separate connection command. Keep it running:
+it automatically retries transient transport errors with jittered exponential
+backoff (about 3 to 60 seconds; request timeouts and server Retry-After may add
+waiting time). On recovery it verifies the saved pairing and resumes polling.
+A completed local job's result remains in memory until the server acknowledges
+it; a connection failure does not cause the operation to run a second time.
+A permanent rejection, including revocation, stops the agent with a nonzero
+exit status. Ambiguous completion responses such as HTTP 404/409 stop for
+reconciliation rather than replaying a local operation. This does not guarantee
+crash-proof or exactly-once execution: results are not stored across process
+termination and a lost poll response still requires job reconciliation.
+
+If the terminal is closed, the OS kills the worker, or the device is rebooted,
+restart the command. An explicitly enabled operating-system service is a
+separate optional feature, not part of package installation or pairing.
+Existing users update to v0.1.1 once; their local pairing and project aliases
+remain unchanged. No per-reconnection installation or login is needed.

@@ -17,14 +17,15 @@ test("OAuth MCP → tenant queue → agent → result, quota and isolation", asy
   };
   t.mock.method(Pool.prototype, "query", query);
   t.mock.method(Pool.prototype, "connect", async () => ({ query, release() {} }));
-  // The local HTTP fixture must remain a test environment even during Vercel builds.
-  const oldMode = process.env.NODE_ENV;
-  process.env.NODE_ENV = "test";
-  t.after(() => {
-    if (oldMode === undefined) delete process.env.NODE_ENV;
-    else process.env.NODE_ENV = oldMode;
+  // This PGlite + mocked provider fixture must not inherit production build
+  // identity or billing gates. Keep real runtime guards unchanged.
+  const overrides={NODE_ENV:"test",VERCEL_ENV:"preview",MADA_COMMANDER_DATABASE_URL:"postgres://unused.invalid/test",MADA_PAPI_SANDBOX_ONLY:"false"};
+  const keys=[...Object.keys(overrides),"MADA_PUBLIC_BASE_URL","MADA_BILLING_SANDBOX","MADA_STRIPE_TEST_PRICE","MADA_STRIPE_TEST_KEY"];
+  const previous=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
+  Object.assign(process.env,overrides);
+  t.after(()=>{
+    for(const k of keys){if(previous[k]===undefined)delete process.env[k];else process.env[k]=previous[k];}
   });
-  process.env.MADA_COMMANDER_DATABASE_URL = "postgres://unused.invalid/test";
   const { handleRequest } = await import("../api/router.mjs");
   const server = createServer(handleRequest);
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
@@ -89,7 +90,7 @@ test("OAuth MCP → tenant queue → agent → result, quota and isolation", asy
   assert.equal((await tool("mada_history")).structuredContent.history[0].tool, "mada_read_chunk");
   assert.equal((await send("/api/agent/poll", {})).job, null);
   assert.equal((await fetch(base + "/api/plan")).status, 401);
-  const { billing } = await import("../lib/plans.mjs");
+  const { billing, testBilling } = await import("../lib/plans.mjs");
   const price = {
     id: "price_test",
     unit_amount: 1000,
@@ -121,6 +122,11 @@ test("OAuth MCP → tenant queue → agent → result, quota and isolation", asy
   process.env.MADA_BILLING_SANDBOX = "YES";
   process.env.MADA_STRIPE_TEST_PRICE = price.id;
   process.env.MADA_STRIPE_TEST_KEY = ["sk", "test", "fixture"].join("_");
+  process.env.VERCEL_ENV="production";
+  assert.equal(testBilling(),false);
+  assert.deepEqual(await billing(one,base,true),{});
+  assert.equal(created,0);
+  process.env.VERCEL_ENV="preview";
   assert.equal((await billing(one, base, true)).url, session.url);
   assert.equal((await billing(one, base, true)).url, session.url);
   assert.equal(created, 1);
