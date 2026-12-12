@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
+import {SaxesParser} from "saxes";
 import {startupSpec,manageStartup,matchesTask} from "../lib/agent-startup.mjs";
 test("all four startup definitions are explicit user-level supervisor launchers",()=>{
  const base={home:"/home/user",node:"/usr/bin/node",script:"/home/user/agent.mjs",stateDir:"/home/user/state",uid:1000,prefix:""};
@@ -21,8 +22,18 @@ test("all four startup definitions are explicit user-level supervisor launchers"
 test("startup manager refuses implicit activation and foreign definitions; verifies registration before reporting success",async t=>{
  const root=await fs.mkdtemp(path.join(os.tmpdir(),"mada-startup-"));t.after(()=>fs.rm(root,{recursive:true,force:true}));
  const stateDir=path.join(root,"state");let enabled=false,calls=[];
- const command=async(program,args)=>{calls.push([program,...args]);if(args.includes("enable"))enabled=true;if(args.includes("disable"))enabled=false;return {ok:args.includes("is-enabled")?enabled:true,stdout:enabled?"enabled\n":""};};
- const opts={platform:"linux",home:root,node:process.execPath,script:path.join(root,"agent.mjs"),stateDir,uid:1000,prefix:"",command};
+ const win=process.platform==="win32",sid="S-1-5-21-1-2-3-1001";
+ const opts={platform:win?"win32":"linux",home:root,node:process.execPath,script:path.join(root,"agent.mjs"),stateDir,uid:1000,prefix:"",sid};
+ const spec=startupSpec(opts);
+ const command=async(program,args)=>{
+  calls.push([program,...args]);
+  if(program==="whoami.exe")return {ok:true,stdout:'"fixture","'+sid+'"\n'};
+  if(args.includes("/Query"))return {ok:enabled,stdout:enabled?spec.body:""};
+  if(args.includes("enable")||args.includes("/Create"))enabled=true;
+  if(args.includes("disable")||args.includes("/Delete"))enabled=false;
+  return {ok:args.includes("is-enabled")?enabled:true,stdout:enabled?"enabled\n":""};
+ };
+ opts.command=command;
  await assert.rejects(()=>manageStartup({...opts,action:"enable"}),/--confirm/);
  assert.equal(calls.length,0);
  const info=await manageStartup({...opts,action:"enable",confirm:true});assert.equal(info.registered,true);
@@ -33,4 +44,20 @@ test("startup manager refuses implicit activation and foreign definitions; verif
  await fs.writeFile(file,original);
  assert.equal((await manageStartup({...opts,action:"disable",confirm:true})).definitionPresent,false);
  assert.equal(enabled,false);
+});
+
+test("XML text round trips unusual paths and rejects invalid XML scalar values",()=>{
+ const mac={platform:"darwin",home:"/home/user",node:"/a & b/node",script:"/a <b> ' \" 😃/agent.mjs",stateDir:"/home/user/state",uid:1000,prefix:""};
+ const definition=startupSpec(mac);
+ const strings=[];let active=false,value="";
+ const parser=new SaxesParser();
+ parser.on("opentag",t=>{if(t.name==="string"){active=true;value="";}});
+ parser.on("text",s=>{if(active)value+=s;});
+ parser.on("closetag",t=>{if(t.name==="string"){strings.push(value);active=false;}});
+ parser.write(definition.body).close();
+ assert.deepEqual(strings,["com.madacommander.agent",mac.node,mac.script,"supervise"]);
+ const win=startupSpec({platform:"win32",home:"C:\\Users\\Test",node:"C:\\A & B\\node.exe",script:"C:\\A & B\\\u{1f603}\\agent.mjs",stateDir:"C:\\Users\\Test\\state",sid:"S-1-5-21-1-2-3-1001"});
+ assert.equal(matchesTask(win.body,win),true);
+ assert.throws(()=>startupSpec({...mac,script:"/bad\uD800/agent.mjs"}),/forbidden in XML/);
+ assert.throws(()=>startupSpec({...mac,script:"/bad\uFFFE/agent.mjs"}),/forbidden in XML/);
 });

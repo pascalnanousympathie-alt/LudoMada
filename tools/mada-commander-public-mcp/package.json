@@ -1,6 +1,6 @@
 {
   "name": "mada-commander-public-mcp",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "private": true,
   "type": "module",
   "description": "Isolated least-privilege public MCP service for Mada Commander; it never imports the private Termux Commander.",
@@ -16,6 +16,7 @@
     "test:native": "node --test tests/native-local.mjs",
     "test:browser": "node --test tests/browser-local.mjs",
     "test:installer": "node scripts/test-agent-install.mjs",
+    "test:release": "node scripts/test-agent-release-install.mjs",
     "migrate": "node scripts/migrate.mjs",
     "audit": "node scripts/audit-public-boundary.mjs",
     "verify": "npm run audit && npm test",
