@@ -1,0 +1,47 @@
+# Mada Commander - ChatGPT continuation handoff (2026-12-12)
+
+## Scope and operating instructions
+Mada Commander is a public OAuth-protected MCP plus optional paired local agent; do not confuse it with Desktop Commander, LudoMada gameplay, Nanou Browser Android or Nanou Browser Agent AI MCP. Source is within `pascalnanousympathie-alt/LudoMada` under `tools/mada-commander-public-mcp` and `tools/mada-commander-publication`. The Android/Termux device accessible via the Vanessa Desktop Commander link is a development machine; its main working checkout is DIRTY on `feat/gameplay-cosmetics-v1`, HEAD `78e6af247571ffc941eb357dd89b5527d2250a23`. Never reset, clean, stash, rebase, pull, overwrite or stage those changes. Isolated worktrees and GitHub read-only validation are preferred.
+
+## Current product intent
+- 190 distinct MCP tool names with test coverage for local development, safe workspace access, native builds, media, private browser QA, SQLite, Android, AI-provider bridges, diagnostics and authorized shell operations. Some adapters are fixture-tested only; commercial generation requires explicit private mapping and consent.
+- Free allowance: 10,000 admitted requests per account per UTC month. Pro product target: USD 10/month, no monthly request cap; other security and resource limits still apply.
+- Minimal public homepage using black/white/orange, compact menu, and two independent commands: install/update agent vs connect existing agent. Pair once; reconnect without reinstall.
+- Reconnect with bounded backoff, independent heartbeat and safe completion reconciliation. Later candidate adds supervisor, crash-resilient metadata journal, managed startup opt-in and explicit verified update/rollback.
+- Academy-like Papi sandbox exists but does not represent a live USD recurring subscription. Do not activate payment, deploy, merge, create paid usage or modify security-sensitive credentials without explicit user authorization.
+
+## Exact GitHub candidate sequence observed
+- PR #249: release integration / 190 tools.
+- PR #250: minimalist UI.
+- PR #251: Papi sandbox.
+- PR #252: independent installer and connection commands.
+- PR #253: agent v0.1.1 auto-reconnect, CI and security PASS.
+- PR #254: v0.1.2 supervised runtime/recovery, CI and security PASS.
+- PR #255: v0.1.3 opt-in managed startup/update/rollback. Security scan found 5 Semgrep findings; superseded by #256.
+- PR #256: v0.1.4 candidate, HEAD `ec3c4229b81abbb3d70f6c2538827655d37cde91`. GitHub Actions run `48983761483` Mada Commander public MCP SUCCESS; run `48983761622` Security Audit SUCCESS.
+- PR #257: publication preflight, HEAD `fd5be53358693c5482772552ab604cde3e70e971`. GitHub Actions run `48984084542` Mada Commander public MCP SUCCESS; run `48984084810` Security Audit SUCCESS. PR remains OPEN and DRAFT. **Stacked drafts are not merged and not deployed by these tests.**
+
+## Public environment, confirmed on 2026-12-12
+- `https://mada-commander-public-mcp.vercel.app/api/health` returned HTTP 200 in a direct read-only Termux curl.
+- `https://mada-commander-public-mcp.vercel.app/.well-known/openai-apps-challenge` returned HTTP 503: exact portal-issued domain proof is missing. Do not synthesize a challenge.
+- `PUBLICATION_READINESS.md` at PR #257 records production MCP 190 names, agent manifest v0.1.1, anonymous protected-call HTTP 401, valid OAuth discovery, read-only annotation parity, and fail-closed auto alias. This is not proof of a real two-account login or approval.
+- A separate latest direct HTTP call against the auto alias had not finished when handoff was prepared; do not interpret absent result as PASS.
+- Installed native Mada Commander CLI on the Termux PATH was not found during the limited preflight; do not infer startup is installed.
+
+## Release gates still requiring evidence
+1. Native Android/Termux install, independent connect/reconnect and explicit update/rollback on a scratch HOME/prefix and review of managed startup plan. Test only; no actual OS-service registration or reboot without approval.
+2. Native Windows ACL/OS service and macOS startup behavior where not conclusively covered by CI.
+3. Approved real-account Google OAuth/PKCE/refresh/revocation and A/B tenant separation; do not use game/wallet data, credentials or live accounts without explicit authorization.
+4. Real provider mappings/paid generation only with explicit opt-in. Real Papi webhook/refund/renewal and provider security verification before recurring paid claims.
+5. Production candidate roll-out only with authorization and deployment checksum/health parity.
+6. Exact OpenAI developer-portal domain challenge, publisher identity, permission/access, full current scan, per-tool/hint rationale, review 5 positive + 3 negative cases, demo video, and legal page validation. No submission/publication until approved.
+
+## Operating procedure
+Read current `PROJECT_STATUS.md` and `PARALLEL_ORCHESTRATION_RUNBOOK.md` when present, PR changes, commit history and the first failing CI job/step before patching. Never reclassify historical GitHub Actions billing/spending limitations as a current root cause without new evidence. Preserve existing gates, local secrets, least-privilege OAuth and consent. After a change: save, reopen, verify; run targeted tests then regression/security gates; distinguish fixture PASS, live PASS, production state, and launch blockers.
+
+## Evidence links
+- https://github.com/pascalnanousympathie-alt/LudoMada/pull/257
+- https://github.com/pascalnanousympathie-alt/LudoMada/pull/256
+- https://github.com/pascalnanousympathie-alt/LudoMada/actions/runs/48984084542
+- https://github.com/pascalnanousympathie-alt/LudoMada/actions/runs/48984084810
+- `tools/mada-commander-publication/PUBLICATION_READINESS.md` at PR #257
