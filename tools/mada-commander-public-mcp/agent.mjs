@@ -11,7 +11,7 @@ import { agentDoctor, readToolCatalogue } from "./lib/agent-doctor.mjs";
 import { AgentRequestError, retryAfter, retryable, runAgentConnection } from "./lib/agent-connection.mjs";
 import {RuntimeBlocked,privateDirectory,readPrivate,writePrivate,acquireLock,readLock,requestStop,stopRequested,runtimeInfo,createRuntime,jobJournal,resources,supervise} from "./lib/agent-runtime.mjs";
 import {manageStartup} from "./lib/agent-startup.mjs";
-import {checkRelease,stageRelease,autoCheckRelease,installRelease} from "./lib/agent-release.mjs";
+import {checkRelease,stageRelease,autoCheckRelease,installRelease,migrateLegacyRelease} from "./lib/agent-release.mjs";
 import { workspaceList, workspaceRead, workspaceWrite, runApprovedTask, runCommand, runShellCommand, operaStatus, operaTabs, operaNavigate, operaAction, mcpIntegrationCatalog, mcpIntegrationTools, mcpIntegrationCall } from "./lib/agent-operations.mjs";
 
 const HOME = os.homedir();
@@ -35,6 +35,7 @@ function usage() {
     "  mada-commander recover <job-id> --confirm-unknown\n" +
     "  mada-commander autostart plan|status|enable --confirm|disable --confirm\n" +
     "  mada-commander update check|stage | update apply <version> --confirm | rollback <version> --confirm\n" +
+    "  mada-commander migrate-legacy --confirm (Android v0.1.3; separate verified v0.1.4 helper)\n" +
     "  mada-commander status\n" +
     "  mada-commander integration-init | integration-list | integration-tools <server-id>\n\n" +
     "Mada Commander provides both an approved direct-argv executable tool and a full-shell tool for explicit pipes/chaining. Full-shell commands run with the paired local agent user's OS permissions and can modify/delete files or access the network; the workspace is only the starting directory, not a sandbox. Never send secrets in commands and use only with a device and projects you own or are authorized to administer."
@@ -336,6 +337,13 @@ async function main() {
       if(installed.name!=="mada-commander-agent")throw new RuntimeBlocked("Use the installed per-user package for startup registration, not a source checkout.");
     }
     console.log(JSON.stringify(await manageStartup({stateDir:STATE_DIR,script:fileURLToPath(import.meta.url),action,confirm:args[1]==="--confirm"}),null,2));return;
+  }
+  if(command==="migrate-legacy"){
+    if(process.platform!=="android"||args.length!==1||args[0]!=="--confirm")
+      throw new RuntimeBlocked("Legacy migration is Android-only and requires explicit --confirm.");
+    const config=await readConfig();
+    console.log(JSON.stringify(await migrateLegacyRelease({dir:STATE_DIR,base:config.serverBaseUrl,
+      helperDir:THIS_DIR,confirmed:true}),null,2));return;
   }
   if(command==="update"||command==="rollback"){
     const config=await readConfig(),current=(await readToolCatalogue()).version;

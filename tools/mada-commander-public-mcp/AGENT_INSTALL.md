@@ -120,3 +120,37 @@ not system-wide resource enforcement.
 
 ## v0.1.4 prelaunch verification
 The startup XML text serializer emits valid XML 1.0 character references and rejects forbidden Unicode values; it does not use a manual chain of replacements. The release CI builds the pinned v0.1.3 candidate and the current release, installs real bundled tarballs in an isolated per-user prefix, then runs the installed CLI to upgrade and roll back. It verifies all 190 tool schemas and the exact unchanged fixture pairing bytes. Native login/reboot, live OAuth and provider/payment activation remain independent gates. No automatic OS startup registration occurs in these tests.
+
+## Android legacy migration (v0.1.3 to v0.1.4 candidate)
+
+The v0.1.3 Android updater itself has a 120-second npm installation deadline;
+the newer runtime cannot change that deadline until it is installed. On slow
+Termux devices, use the explicitly confirmed migration command from a
+separate, trusted v0.1.4 installation. This is **not** a silent update or a
+repair for a partially missing installation.
+
+1. Disconnect the worker gracefully and inspect connection-status. Resolve
+   uncertain jobs first. Preserve the existing private pairing configuration.
+2. Both v0.1.3 and v0.1.4 archives must already be staged in the normal
+   release cache for the same paired HTTPS origin. Use the existing stage
+   workflow. If the old verified archive is unavailable, stop; do not invent
+   a manifest, alter a cached digest or overwrite a published version.
+3. Check the v0.1.4 cached archive's SHA-256 and size against the trusted
+   official release manifest immediately before installing it in a fresh
+   temporary prefix outside the normal $HOME/.local installation. Use the
+   same offline, ignore-scripts npm installation flags. Do not run an
+   unverified archive or install as root.
+4. From that separately installed helper run its agent.mjs using Node with
+   the arguments migrate-legacy --confirm. It targets only the normal
+   per-user v0.1.3 install, uses the usual verified cache, locks and bounded
+   restoration, and never changes pairing or starts a worker. No custom
+   target directory or forced migration is accepted.
+5. Verify the normal installed version and doctor, then reconnect using
+   the existing configuration. The normal v0.1.4 rollback command retains
+   the old verified archive. Do not reconnect if installation and
+   restoration both fail; inspect the release state first.
+
+The native Android lifecycle fixture exercises this migration path using two
+real isolated installations, not a modified historical runtime. The
+Linux/macOS/Windows fixture continues to test the normal installed updater.
+This candidate procedure requires native Android acceptance before release.
