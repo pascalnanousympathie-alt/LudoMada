@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "mada-commander",
   "version": "0.1.0",
-  "description": "Unsubmitted Mada Commander listing draft for the 190-tool development candidate. The current production endpoint exposes 18 tools; rollout and review of the candidate are pending.",
+  "description": "Unsubmitted Mada Commander listing draft. The canonical remote MCP server advertises 190 OAuth-scoped tools; review and public plugin approval are pending.",
   "keywords": [
     "developer tools",
     "Android",
@@ -18,7 +18,7 @@
       "interface": {
         "displayName": "Mada Commander",
         "shortDescription": "Manage your own dev workspace",
-        "longDescription": "Mada Commander pairs your own device and registered projects. The 190-tool development candidate includes bounded workspace file and artifact operations, developer diagnostics and builds, TypeScript analysis, Android and native compilation, media processing, private Chromium QA, static web/cloud preflight, temporary SQLite development databases and local QA workflows. Explicit command and shell tools execute on the paired device with its OS permissions, not in a hosted server-side shell or an OS sandbox; they can modify files and use the network. Interactive terminal, private browser QA and AI adapters require additional local opt-ins. Optional third-party MCP and AI providers require locally configured exact tool allowlists and appropriate consent. Real AI generation is not established by local fixtures. The candidate still requires live tenant isolation, tool scan and review evidence before publication.",
+        "longDescription": "Mada Commander pairs your own device and registered projects. The 190-tool catalogue includes bounded workspace file and artifact operations, developer diagnostics and builds, TypeScript analysis, Android and native compilation, media processing, private Chromium QA, static web/cloud preflight, temporary SQLite development databases and local QA workflows. Explicit command and shell tools execute on the paired device with its OS permissions, not in a hosted server-side shell or an OS sandbox; they can modify files and use the network. Interactive terminal, private browser QA and AI adapters require additional local opt-ins. Optional third-party MCP and AI providers require locally configured exact tool allowlists and appropriate consent. Real AI generation is not established by local fixtures. The canonical service advertises the catalogue; the plugin remains unsubmitted and requires reviewer access, live tool scanning, domain verification and review evidence.",
         "developerName": "REPLACE_AFTER_OPENAI_IDENTITY_VERIFICATION",
         "category": "Developer Tools",
         "capabilities": [
@@ -102,15 +102,15 @@
         "commerce_description": "No live payment processing in this candidate. Development code models 10,000 monthly Free requests and USD 10/month Pro test billing; live activation and provider costs remain separate."
       },
       "publication": {
-        "release_notes": "Unsubmitted candidate: 190 distinct OAuth-scoped tool names. Local and hosted tests do not establish live vendor generation or deployment of this catalogue. Current live observation: 18 tools. Release requires authorized rollout, tenant isolation, live tool scan, domain verification and reviewer evidence.",
+        "release_notes": "Unsubmitted draft: the canonical remote MCP endpoint advertised all 190 distinct OAuth-scoped names with matching annotation hints on December 12, 2026. Agent v0.1.1 was live; later runtime, startup and release lifecycle candidates are not yet production releases. Public plugin review, real-account testing and provider activation remain separate.",
         "translations": {
           "fr-FR": {
             "subtitle": "Gérez votre espace dev",
-            "description": "Version de developpement non publiee: 190 outils pour fichiers, compilation, multimedia, QA navigateur privee, web, SQLite temporaire et workflows. Les commandes et le shell s'executent sur l'appareil associe avec ses droits systeme, sans isolation OS garantie. MCP et IA exigent configuration et autorisations; la generation reelle n'est pas validee. Le service public observe expose 18 outils. Publication soumise aux validations."
+            "description": "Mada Commander propose 190 outils pour les espaces de développement associés : fichiers, compilation, multimédia, QA navigateur privée, web, SQLite temporaire et workflows. Les commandes et le shell s'exécutent sur l'appareil avec ses droits système, sans isolation OS garantie. Les intégrations MCP et IA exigent configuration et autorisation ; la génération réelle n'est pas validée. Le serveur canonique expose 190 outils, mais le plugin n'est pas encore soumis ni approuvé."
           },
           "mg-MG": {
             "subtitle": "Tantano ny workspace-nao",
-            "description": "Version developpement mbola tsy navoaka: tools 190 ho an'ny fichiers, compilation, multimedia, navigateur QA mitokana, web, SQLite temporaire ary workflows. Ny commande sy shell dia mandeha amin'ny fitaovana mifandray miaraka amin'ny permissions OS, fa tsy sandbox OS. Mila configuration sy alalana ny MCP sy IA; tsy mbola voamarina ny generation tena izy. Tools 18 no hitan'ny production. Mila validation alohan'ny publication."
+            "description": "Mada Commander dia manana tools 190 ho an'ny fichiers, compilation, multimedia, navigateur QA mitokana, web, SQLite temporaire ary workflows. Ny commande sy shell dia mandeha amin'ny fitaovana mifandray miaraka amin'ny permissions OS, fa tsy sandbox OS. Mila configuration sy alalana ny MCP sy IA; tsy mbola voamarina ny generation tena izy. Tools 190 no hita ao amin'ny serveur canonique, fa mbola tsy natolotra hojerena na nekena ho plugin public izy."
           }
         }
       }
