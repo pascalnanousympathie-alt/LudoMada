@@ -152,3 +152,22 @@ export async function installRelease({dir,base,version,action,confirmed=false,in
   }finally{await worker.release();}
  }finally{await supervisor.release();}
 }
+
+/** Upgrade the exact legacy Termux release using a separately installed,
+ * trusted candidate. Reuse the normal verified cache and release transaction. */
+export async function migrateLegacyRelease({dir,base,helperDir,confirmed=false,home=os.homedir(),platform=process.platform,install}){
+ if(!confirmed||platform!=="android")throw new RuntimeBlocked("Legacy migration is Android-only and requires explicit --confirm.");
+ const prefix=path.join(home,".local");
+ const installedDir=path.join(prefix,"lib","node_modules",NAME);
+ const helperReal=await fs.realpath(helperDir),prefixReal=await fs.realpath(prefix);
+ if(helperReal===prefixReal||helperReal.startsWith(prefixReal+path.sep))
+  throw new RuntimeBlocked("Use a separate verified candidate installation outside the standard prefix.");
+ const pkg=JSON.parse(await fs.readFile(path.join(helperReal,"package.json"),"utf8"));
+ const catalogue=JSON.parse(await fs.readFile(path.join(helperReal,"tool-catalog.json"),"utf8"));
+ if(pkg.name!==NAME||pkg.version!=="0.1.4"||catalogue.version!==pkg.version||
+  !Array.isArray(catalogue.tools)||catalogue.tools.length!==190||
+  new Set(catalogue.tools.map(t=>t.name)).size!==190)
+  throw new RuntimeBlocked("Use the verified v0.1.4 migration candidate.");
+ return installRelease({dir,base,version:pkg.version,action:"apply",confirmed:true,installedDir,
+  current:"0.1.3",home,platform,install});
+}
