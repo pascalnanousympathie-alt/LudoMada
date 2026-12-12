@@ -7,6 +7,8 @@ const i = m.extensions?.["com.openai"]?.interface;
 const review = m.extensions?.["com.openai"]?.review;
 const publication = m.extensions?.["com.openai"]?.publication;
 const issues = [];
+const packaged = JSON.parse(await fs.readFile(path.join(path.dirname(file), "draft-package", "plugin.json"), "utf8"));
+if (JSON.stringify(packaged) !== JSON.stringify(m)) issues.push("draft package metadata differs from listing metadata");
 const requiredText = ["displayName", "shortDescription", "longDescription", "developerName", "category", "websiteURL", "supportURL", "privacyPolicyURL", "termsOfServiceURL"];
 if (!i) issues.push("extensions.com.openai.interface is missing");
 for (const key of requiredText) if (typeof i?.[key] !== "string" || !i[key].trim()) issues.push("missing listing field: " + key);
@@ -46,8 +48,9 @@ const result = {
   negativeCases:(review?.test_cases?.negative || []).length,
   structuralIssues:issues,
   publicationBlockers:[...new Set(pending.concat([
-    "production public MCP is deployed but not ready: health remains HTTP 503 until dedicated database/schema, Google OAuth, and portal challenge are configured",
-    "dedicated production database and Google OAuth credentials are not configured",
+    "candidate-to-production catalogue parity is unverified: the 2026-12-12 observation was 190 development tools versus 18 live tools",
+    "primary health was ready in the 2026-12-12 observation; the auto deployment was fail-closed; reverify live runtime before release",
+    "repository-wide security gates and the candidate rollout must be reviewed; no live deployment authorization is implied",
     "per-user OAuth and workspace isolation have not been end-to-end tested with real accounts",
     "the portal-issued challenge token and OpenAI domain verification are not configured or verified",
     "the production tool scan is not complete",

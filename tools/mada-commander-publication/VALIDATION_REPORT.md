@@ -1,3 +1,9 @@
+# Current validation - 2026-12-12
+
+See [PUBLICATION_READINESS.md](PUBLICATION_READINESS.md) for the 190-tool candidate, CI/security evidence, 18-tool live observation and remaining gates. The October 2026 report below is historical evidence only, not current release status.
+
+---
+
 # Mada Commander validation report
 
 Date: 2026-10-09. Scope: separate public MCP implementation, automated local tests, and production Vercel HTTP smoke. The production endpoint is deployed but still fails closed pending database and OAuth setup.
