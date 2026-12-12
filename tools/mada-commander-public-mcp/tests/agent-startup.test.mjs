@@ -1,0 +1,36 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import path from "node:path";
+import os from "node:os";
+import {startupSpec,manageStartup,matchesTask} from "../lib/agent-startup.mjs";
+test("all four startup definitions are explicit user-level supervisor launchers",()=>{
+ const base={home:"/home/user",node:"/usr/bin/node",script:"/home/user/agent.mjs",stateDir:"/home/user/state",uid:1000,prefix:""};
+ const linux=startupSpec({...base,platform:"linux"});
+ assert.match(linux.body,/ExecStart="\/usr\/bin\/node" "\/home\/user\/agent.mjs" supervise/);
+ assert.match(linux.body,/WantedBy=default.target/);
+ const mac=startupSpec({...base,platform:"darwin"});assert.match(mac.body,/<key>RunAtLoad<\/key><true\/>/);
+ const termux=startupSpec({...base,platform:"android",prefix:"/data/data/com.termux/files/usr"});
+ assert.match(termux.body,/exec '\/usr\/bin\/node' '\/home\/user\/agent.mjs' supervise/);assert.doesNotMatch(termux.body,/wake-lock|sudo/);
+ const windows=startupSpec({platform:"win32",home:"C:\\Users\\Test",node:"C:\\Program Files\\nodejs\\node.exe",script:"C:\\Users\\Test\\agent.mjs",stateDir:"C:\\Users\\Test\\state",sid:"S-1-5-21-1-2-3-1001"});
+ assert.match(windows.body,/<LogonType>InteractiveToken<\/LogonType>/);assert.match(windows.body,/<RunLevel>LeastPrivilege<\/RunLevel>/);
+ assert.equal(matchesTask(windows.body,windows),true);
+ assert.equal(matchesTask(windows.body.replace("LeastPrivilege","HighestAvailable"),windows),false);
+ assert.throws(()=>startupSpec({...base,node:"/usr/bin/node\nbad",platform:"linux"}),/safe absolute/);
+});
+test("startup manager refuses implicit activation and foreign definitions; verifies registration before reporting success",async t=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),"mada-startup-"));t.after(()=>fs.rm(root,{recursive:true,force:true}));
+ const stateDir=path.join(root,"state");let enabled=false,calls=[];
+ const command=async(program,args)=>{calls.push([program,...args]);if(args.includes("enable"))enabled=true;if(args.includes("disable"))enabled=false;return {ok:args.includes("is-enabled")?enabled:true,stdout:enabled?"enabled\n":""};};
+ const opts={platform:"linux",home:root,node:process.execPath,script:path.join(root,"agent.mjs"),stateDir,uid:1000,prefix:"",command};
+ await assert.rejects(()=>manageStartup({...opts,action:"enable"}),/--confirm/);
+ assert.equal(calls.length,0);
+ const info=await manageStartup({...opts,action:"enable",confirm:true});assert.equal(info.registered,true);
+ const file=startupSpec(opts).file;const original=await fs.readFile(file,"utf8");
+ await fs.writeFile(file,"foreign");
+ await assert.rejects(()=>manageStartup({...opts,action:"disable",confirm:true}),/Refusing/);
+ assert.equal(await fs.readFile(file,"utf8"),"foreign");
+ await fs.writeFile(file,original);
+ assert.equal((await manageStartup({...opts,action:"disable",confirm:true})).definitionPresent,false);
+ assert.equal(enabled,false);
+});

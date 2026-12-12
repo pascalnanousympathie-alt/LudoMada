@@ -87,3 +87,33 @@ the operator explicitly runs recover <job-id> --confirm-unknown. Never assume
 a failed or uncertain job had no side effects. This protocol requires the
 matching server update. It is not a guarantee of exactly-once execution or
 power-loss durability. Local test fixtures do not prove all OS services work.
+
+## Managed startup and releases (v0.1.3)
+
+Use autostart plan/status to inspect the per-user startup mechanism. Explicit
+enable --confirm and disable --confirm operate only on owned definitions. Stop
+the worker before changing startup. Linux uses systemd user services, Windows
+uses a least-privilege logon task, macOS uses a LaunchAgent and Android uses
+Termux:Boot. Existing legacy services are not overwritten. Termux:Boot must
+already be installed and opened; Android background permission remains an OS
+setting. A generated definition does not prove execution after login/reboot.
+
+Connect checks the paired HTTPS release manifest at most once per 24 hours
+after a successful check. No credentials are sent to the download endpoint.
+Use update check and update stage to inspect and cache the advertised release.
+Stage the currently installed version before a newer one is published, so a
+verified rollback archive exists. Use update apply <version> --confirm to
+install a cached newer release or rollback <version> --confirm to restore a
+cached older one. Installation is per-user and offline, with lifecycle
+scripts disabled, and requires the worker to be stopped and no unresolved
+job. The current archive must be cached before either operation. Failed
+installation attempts restore the prior verified archive when possible.
+The pairing remains outside the package directory. Release checksums verify
+integrity, not an independent publisher signature. No silent update or
+automatic restart is performed. Only trust your authorized paired service.
+
+Optional MADA_MAX_LOAD_PER_CPU (positive load threshold) and
+MADA_PAUSE_LOW_BATTERY=1 pause new claims when load is high or a readable
+Linux/Android battery is discharging below 15 percent. Unknown battery
+information is reported as null. No running job is forcibly killed; this is
+not system-wide resource enforcement.

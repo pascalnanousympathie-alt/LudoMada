@@ -10,6 +10,8 @@ import { Writable } from "node:stream";
 import { agentDoctor, readToolCatalogue } from "./lib/agent-doctor.mjs";
 import { AgentRequestError, retryAfter, retryable, runAgentConnection } from "./lib/agent-connection.mjs";
 import {RuntimeBlocked,privateDirectory,readPrivate,writePrivate,acquireLock,readLock,requestStop,stopRequested,runtimeInfo,createRuntime,jobJournal,resources,supervise} from "./lib/agent-runtime.mjs";
+import {manageStartup} from "./lib/agent-startup.mjs";
+import {checkRelease,stageRelease,autoCheckRelease,installRelease} from "./lib/agent-release.mjs";
 import { workspaceList, workspaceRead, workspaceWrite, runApprovedTask, runCommand, runShellCommand, operaStatus, operaTabs, operaNavigate, operaAction, mcpIntegrationCatalog, mcpIntegrationTools, mcpIntegrationCall } from "./lib/agent-operations.mjs";
 
 const HOME = os.homedir();
@@ -31,6 +33,8 @@ function usage() {
     "  mada-commander connect | run [--once] | supervise\n" +
     "  mada-commander disconnect | restart | connection-status | logs | version | resources\n" +
     "  mada-commander recover <job-id> --confirm-unknown\n" +
+    "  mada-commander autostart plan|status|enable --confirm|disable --confirm\n" +
+    "  mada-commander update check|stage | update apply <version> --confirm | rollback <version> --confirm\n" +
     "  mada-commander status\n" +
     "  mada-commander integration-init | integration-list | integration-tools <server-id>\n\n" +
     "Mada Commander provides both an approved direct-argv executable tool and a full-shell tool for explicit pipes/chaining. Full-shell commands run with the paired local agent user's OS permissions and can modify/delete files or access the network; the workspace is only the starting directory, not a sandbox. Never send secrets in commands and use only with a device and projects you own or are authorized to administer."
@@ -323,6 +327,29 @@ async function main() {
     console.log(JSON.stringify((config.projects || []).map(p => ({ projectId: p.projectId, label: p.label, configured: Boolean(p.path) })), null, 2));
     return;
   }
+  if(command==="autostart"){
+    const action=args[0]||"status";
+    if(args.length>2||args[1]&&args[1]!=="--confirm")throw Error("Unsupported autostart option.");
+    if(action==="enable"||action==="disable"){
+      await readConfig();
+      const installed=JSON.parse(await fs.readFile(path.join(THIS_DIR,"package.json"),"utf8"));
+      if(installed.name!=="mada-commander-agent")throw new RuntimeBlocked("Use the installed per-user package for startup registration, not a source checkout.");
+    }
+    console.log(JSON.stringify(await manageStartup({stateDir:STATE_DIR,script:fileURLToPath(import.meta.url),action,confirm:args[1]==="--confirm"}),null,2));return;
+  }
+  if(command==="update"||command==="rollback"){
+    const config=await readConfig(),current=(await readToolCatalogue()).version;
+    if(command==="update"&&args[0]==="check"&&args.length===1){
+      console.log(JSON.stringify({installed:current,release:await checkRelease(config.serverBaseUrl)},null,2));return;
+    }
+    if(command==="update"&&args[0]==="stage"&&args.length===1){
+      console.log(JSON.stringify(await stageRelease(STATE_DIR,config.serverBaseUrl),null,2));return;
+    }
+    const rollback=command==="rollback";
+    const version=rollback?args[0]:args[1];
+    if(rollback?(args.length!==2||args[1]!=="--confirm"):(args.length!==3||args[0]!=="apply"||args[2]!=="--confirm"))throw Error("Use update check, update stage, update apply <version> --confirm or rollback <version> --confirm.");
+    console.log(JSON.stringify(await installRelease({dir:STATE_DIR,base:config.serverBaseUrl,version,action:rollback?"rollback":"apply",confirmed:true,installedDir:THIS_DIR,current}),null,2));return;
+  }
   if(command==="version"){console.log((await readToolCatalogue()).version);return;}
   if(["connection-status","logs","resources"].includes(command)){
     await privateDirectory(STATE_DIR);
@@ -337,11 +364,11 @@ async function main() {
       await new Promise(r=>setTimeout(r,1000));
     }
     if((await readLock(STATE_DIR))?.alive||(await readLock(STATE_DIR,"supervisor"))?.alive)throw new RuntimeBlocked("Worker still finishing a job; restart not forced.");
-    await readConfig();process.exitCode=await supervise(STATE_DIR,fileURLToPath(import.meta.url));return;
+    const config=await readConfig();await autoCheckRelease(STATE_DIR,config.serverBaseUrl,(await readToolCatalogue()).version);process.exitCode=await supervise(STATE_DIR,fileURLToPath(import.meta.url));return;
   }
   if(command==="connect"||command==="supervise"){
     if(args.length)throw Error("Unsupported supervisor option.");
-    await readConfig();process.exitCode=await supervise(STATE_DIR,fileURLToPath(import.meta.url));return;
+    const config=await readConfig();await autoCheckRelease(STATE_DIR,config.serverBaseUrl,(await readToolCatalogue()).version);process.exitCode=await supervise(STATE_DIR,fileURLToPath(import.meta.url));return;
   }
   if(command==="recover"){
     if(args.length!==2||args[1]!=="--confirm-unknown"||!/^[0-9a-f-]{36}$/i.test(args[0]))throw Error("Inspect the job and local effects first; use recover <job-id> --confirm-unknown.");
