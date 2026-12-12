@@ -7,9 +7,10 @@ const matrix=await fs.readFile(new URL("../PUBLIC_TOOL_ANNOTATIONS.md",import.me
 const draft=JSON.parse(await fs.readFile(new URL("../../mada-commander-publication/listing-metadata.draft.json",import.meta.url),"utf8"));
 const cases=draft.extensions["com.openai"].review.test_cases;
 const inspect=(m=matrix,c=cases)=>inspectReviewEvidence(m,c,PUBLIC_TOOLS);
-test("publication evidence matches all 190 real tools and all eight review cases without claiming complete per-hint rationales",()=>{
+test("publication worksheet has three separate rationale cells for all 190 real tools and eight review cases",()=>{
  const r=inspect();assert.deepEqual(r.issues,[]);assert.equal(r.annotationRows,190);
- assert.equal(r.individualRationaleRows+r.sharedRationaleRows,190);assert.ok(r.reviewToolReferences>=8);
+ assert.equal(r.individualRationaleRows,190);assert.equal(r.sharedRationaleRows,0);assert.equal(r.individualRationaleRows*3,570);
+ assert.equal(r.reviewToolReferences,12);
 });
 test("publication validation rejects duplicate and absent rows and altered hints",()=>{
  const row=matrix.split("\n").find(l=>/^\|\s*`mada_agent_status`/.test(l));
@@ -28,10 +29,21 @@ test("positive and negative review cases must be complete and reference advertis
 });
 
 test("annotation tables are interpreted by header rather than column position",()=>{
- const compact="| Tool | readOnlyHint | destructiveHint | openWorldHint | Rationale |";
- assert.ok(matrix.includes(compact));
- const changed=matrix.replace(compact,"| Tool | readOnlyHint | openWorldHint | destructiveHint | Rationale |");
+ // Synthetic compatibility fixture: retain coverage of the previous compact
+ // table format without leaving shared rationales in the submission worksheet.
+ const row=matrix.split("\n").find(l=>/^\|\s*`mada_write_chunk`/.test(l));
+ assert.ok(row);
+ const header="| Tool | readOnlyHint | destructiveHint | openWorldHint | Rationale |";
+ const mixed=matrix.replace(row,"")+"\n"+header+"\n|---|---|---|---|---|\n|`mada_write_chunk`|false|true|false|Fixture shared rationale.|\n";
+ const result=inspect(mixed);assert.deepEqual(result.issues,[]);assert.equal(result.sharedRationaleRows,1);
+ const changed=mixed.replace(header,"| Tool | readOnlyHint | openWorldHint | destructiveHint | Rationale |");
  assert.ok(inspect(changed).issues.some(x=>x.includes("annotation mismatch: mada_write_chunk openWorldHint")));
- const malformed=matrix.replace(compact,"| Tool | readOnlyHint | destructiveHint | destructiveHint | Rationale |");
+ const malformed=mixed.replace(header,"| Tool | readOnlyHint | destructiveHint | destructiveHint | Rationale |");
  assert.ok(inspect(malformed).issues.includes("invalid annotation table header"));
+});
+test("missing per-hint rationale is rejected even when its boolean is correct",()=>{
+ const row=matrix.split("\n").find(l=>/^\|\s*`mada_write_chunk`/.test(l));
+ const cells=row.split("|");cells[3]=" `false`: ";
+ const r=inspect(matrix.replace(row,cells.join("|")));
+ assert.ok(r.issues.some(x=>x.includes("invalid annotation values or missing rationale: mada_write_chunk")));
 });
