@@ -205,4 +205,14 @@ Queued operations change queue state. Account summaries only read data.
 |`mada_workflow_status`|false|false|false|Inspect progress and bounded evidence of an owned local workflow. Queue on a paired agent and poll mada_job_status.|
 |`mada_workflow_cancel`|false|true|false|Cancel future steps of an owned workflow between executions; no background process is started. Queue on a paired agent and poll mada_job_status.|
 |`mada_workflow_report`|false|true|false|Save an owned workflow's bounded evidence as a new verified workspace JSON report. Queue on a paired agent and poll mada_job_status.|
+|`mada_ai_provider_status`|false|false|false|Inspect locally configured AI provider mappings and bridge readiness without calling any external provider. Queue on a paired agent and poll mada_job_status.|
+|`mada_ai_image_generate`|false|true|true|Submit a bounded image generation request to an explicitly configured local or metered MCP provider. Metered requests require explicit consent. Queue on a paired agent and poll mada_job_status.|
+|`mada_ai_image_edit`|false|true|true|Submit an image edit for a project-owned or locally approved provider asset ID. No arbitrary file upload or URL. Queue on a paired agent and poll mada_job_status.|
+|`mada_ai_music_generate`|false|true|true|Submit a bounded music or instrumental generation request to an explicitly configured MCP provider. Queue on a paired agent and poll mada_job_status.|
+|`mada_ai_voice_generate`|false|true|true|Submit text-to-speech using a provider voice ID and explicit local configuration. Queue on a paired agent and poll mada_job_status.|
+|`mada_ai_video_generate`|false|true|true|Submit a bounded video generation request to an explicitly configured MCP provider. Queue on a paired agent and poll mada_job_status.|
+|`mada_ai_audio_transcribe`|false|true|true|Transcribe an owned or locally approved audio/video provider asset through an explicit MCP mapping. Queue on a paired agent and poll mada_job_status.|
+|`mada_ai_text_generate`|false|true|true|Generate bounded text through an explicitly configured local or metered AI provider with an output budget in model tokens. Queue on a paired agent and poll mada_job_status.|
+|`mada_ai_job_status`|false|true|true|Inspect the actual provider status of a generation job previously admitted for this paired project. Queue on a paired agent and poll mada_job_status.|
+|`mada_ai_job_cancel`|false|true|true|Request provider cancellation of a generation job previously admitted for this paired project. Never cancel another project's job. Queue on a paired agent and poll mada_job_status.|
 |`mada_support`|true|false|false|Explain how to diagnose a disconnected agent, failed job or quota issue.|
