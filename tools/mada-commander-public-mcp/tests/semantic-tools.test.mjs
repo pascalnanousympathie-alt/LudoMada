@@ -57,3 +57,24 @@ test("real TypeScript compiler language service implements all semantic operatio
  await assert.rejects(()=>call("code_parse","link.ts"));
  console.log("SEMANTIC_OPERATIONS_VERIFIED",seen.size);
 });
+
+
+test("syntax-only tools report parse errors without constructing a type program",async()=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),"mada-semantic-fastpath-"));
+ try{
+  const bad="export const broken: = 1;\n";
+  const branch="export function branch(n:number){if(n>0){return n;}return 0;}\n";
+  await fs.writeFile(path.join(root,"bad.ts"),bad);
+  await fs.writeFile(path.join(root,"branch.ts"),branch);
+  const project={agentId:"test",projectId:"test",path:root};
+  const parsed=await runExtra(project,{op:"code_parse",args:{relativeFile:"bad.ts"}});
+  assert.ok(parsed.nodes>0);
+  assert.ok(parsed.syntax.length>0,"invalid TypeScript syntax must be reported");
+  assert.equal(parsed.syntax[0].location.relativeFile,"bad.ts");
+  assert.ok(parsed.syntax[0].message.length>0);
+  const complexity=await runExtra(project,{op:"code_complexity",args:{relativeFile:"branch.ts"}});
+  assert.ok(complexity.items.some(x=>x.name==="branch"&&x.approximateCyclomaticComplexity===2));
+  assert.equal(await fs.readFile(path.join(root,"bad.ts"),"utf8"),bad);
+  assert.equal(await fs.readFile(path.join(root,"branch.ts"),"utf8"),branch);
+ }finally{await fs.rm(root,{recursive:true,force:true});}
+});
