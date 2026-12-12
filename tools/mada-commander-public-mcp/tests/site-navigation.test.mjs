@@ -19,6 +19,8 @@ test("home is a focused installation view, with unique control IDs and hidden ac
  assert.notEqual(attr(find("mainMenu"),"hidden"),undefined);
  assert.notEqual(attr(find("windowsPanel"),"hidden"),undefined);
  assert.ok(find("copyInstallUnix")&&find("copyInstallWindows"));
+ assert.ok(find("copyReconnect")&&find("copyStart")&&find("copyPairPreview"));
+ assert.ok(find("installAgent")&&find("linkAgent"));
  for(const id of ["pairBtn","agents","oauthConnections","deleteAccount","upgrade","meter","readinessBadge"])assert.ok(find(id));
  new vm.Script(nodes.find(n=>n.tagName==="script").childNodes.map(n=>n.value||"").join(""));
 });
@@ -27,11 +29,11 @@ test("menu and OS selection update the actual page visibility and keyboard state
  const code=js.slice(0,js.indexOf("let signedIn=false;"));
  const attrs={};
  const mk=(id,dataset={})=>({id,dataset,hidden:id==="mainMenu"||id==="windowsPanel",setAttribute(k,v){attrs[id+":"+k]=v;},removeAttribute(k){delete attrs[id+":"+k];},focus(){}});
- const els=new Map(["mainMenu","menuToggle","unixPanel","windowsPanel","osUnix","osWindows"].map(id=>[id,mk(id)]));
+ const els=new Map(["mainMenu","menuToggle","unixPanel","windowsPanel","osUnix","osWindows","reconnectCommand","startCommand","pairPreview","pairCommand","projectCommand"].map(id=>[id,mk(id)]));
  const pages=["home","connect","devices","plans","help"].map(page=>mk(page,{page}));
  const buttons=pages.map(p=>mk("nav-"+p.id,{view:p.id}));
  const doc={getElementById:id=>els.get(id),querySelectorAll:s=>s==="[data-page]"?pages:buttons,addEventListener(){}};
- vm.runInNewContext(code,{document:doc,window:{addEventListener(){}},location:{hash:"",search:""},URLSearchParams});
+ vm.runInNewContext(code,{document:doc,window:{addEventListener(){}},location:{hash:"",search:"",origin:"https://example.invalid"},URLSearchParams});
  assert.deepEqual(pages.filter(p=>!p.hidden).map(p=>p.id),["home"]);
  els.get("menuToggle").onclick();
  assert.equal(els.get("mainMenu").hidden,false);
@@ -42,4 +44,10 @@ test("menu and OS selection update the actual page visibility and keyboard state
  assert.equal(els.get("unixPanel").hidden,true);
  assert.equal(els.get("windowsPanel").hidden,false);
  assert.equal(attrs["osWindows:aria-pressed"],"true");
+ assert.equal(els.get("reconnectCommand").textContent,'& "$env:LOCALAPPDATA\\MadaCommander\\mada-commander.cmd" run');
+ assert.equal(els.get("pairPreview").textContent,'& "$env:LOCALAPPDATA\\MadaCommander\\mada-commander.cmd" pair "https://example.invalid"');
+ els.get("osUnix").onclick();
+ assert.equal(els.get("reconnectCommand").textContent,'"$HOME/.local/bin/mada-commander" run');
+ assert.equal(els.get("pairPreview").textContent,'"$HOME/.local/bin/mada-commander" pair "https://example.invalid"');
+ for(const id of ["reconnectCommand","startCommand","pairPreview","pairCommand","projectCommand"])assert.doesNotMatch(els.get(id).textContent,/\bnpm\b|install --global|\.tgz/);
 });
