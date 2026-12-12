@@ -10,6 +10,8 @@ This branch defines 44 OAuth-scoped tools. The deployed baseline has 18. Apply t
 
 ### Workspace extensions
 
+- Android/Termux can reject hard links with EACCES. Creation falls back to exclusive copy only when hard links are unsupported or denied; it never overwrites an existing destination. Exclusive copy does not guarantee atomic visibility to concurrent external readers. Move publishes the validated snapshot, checks both revisions, then removes the original; a failed verification retains the original and may leave a destination copy. Existing project and credential checks remain in force.
+
 - Source references such as `const apiKey = process.env.OPENAI_API_KEY;` and unquoted null/undefined initializers are preserved when the whole declaration is a simple reference. Literal credential assignments still follow the redaction rules. Use local environment/provider configuration for real values; do not send keys, passwords, OTPs or private files through the public MCP. Compound expressions and incomplete snippets remain conservatively filtered.
 - The original `mada_workspace_read` returns a preview of up to 6,000 UTF-16 units with an accurate truncation flag. For larger source files, use `mada_read_chunk`. No change is made to the secret-file boundary, OAuth, browser permissions, or device ownership.
 

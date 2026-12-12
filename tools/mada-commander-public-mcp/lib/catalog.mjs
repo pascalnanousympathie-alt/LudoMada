@@ -148,7 +148,7 @@ function valid(v, s) {
     v.length >= s.minLength &&
     v.length <= s.maxLength &&
     (!s.enum || s.enum.includes(v)) &&
-    (!s.pattern || new RegExp(s.pattern).test(v))
+    (!s.pattern || (s.pattern === digest.pattern && /^[a-f0-9]{64}$/.test(v)))
   );
 }
 export function validateExtra(name, args, local = false) {

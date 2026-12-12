@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import { constants } from "node:fs";
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import {
@@ -56,17 +57,27 @@ async function loadFile(project, file, pdf = false, preview = false) {
     mode: stat.mode & 0o777,
   };
 }
-async function save(project, file, content, expected = "new", pdf = false) {
+// Termux/Android and some filesystems prohibit hard links. Keep the
+// exclusive destination requirement even on the copy fallback.
+async function publishNewFile(tmp, target) {
+  try {
+    await fs.link(tmp, target);
+  } catch (error) {
+    if (!["EACCES", "EPERM", "ENOTSUP", "EOPNOTSUPP", "EXDEV", "ENOSYS"].includes(error?.code)) throw error;
+    await fs.copyFile(tmp, target, constants.COPYFILE_EXCL);
+  }
+}
+async function save(project, file, content, expected = "new", pdf = false, mode = 0o600) {
   const { target } = await resolveWorkspacePath(project, file, { allowMissingLeaf: true });
   if (pdf ? !/\.pdf$/i.test(file) : !isTextPath(target)) throw Error("Invalid extension");
   if (!pdf) checkText(content);
   const bytes = Buffer.byteLength(content);
   if (bytes > 1000000) throw Error("File exceeds 1 MB");
   const tmp = path.join(path.dirname(target), ".mada-" + randomUUID());
-  await fs.writeFile(tmp, content, { mode: 0o600, flag: "wx" });
+  await fs.writeFile(tmp, content, { mode, flag: "wx" });
   let renamed = false;
   try {
-    if (expected === "new") await fs.link(tmp, target);
+    if (expected === "new") await publishNewFile(tmp, target);
     else {
       const current = await loadFile(project, file);
       if (current.sha256 !== expected) throw Error("File changed");
@@ -243,9 +254,16 @@ export async function runExtra(project, { op, args: a }) {
       const data = await loadFile(project, f);
       if (op === "copy_file") return save(project, a.destination, data.text);
       if (a.sha256 !== data.sha256 || !isTextPath(a.destination)) throw Error("Revision or target mismatch");
-      const { target } = await resolveWorkspacePath(project, a.destination, { allowMissingLeaf: true });
-      await fs.link(data.target, target);
-      await fs.unlink(data.target);
+      // Publish the already validated snapshot, not a potentially changed
+      // source path. Refuse existing destinations and retain the source
+      // whenever verification fails.
+      const saved = await save(project, a.destination, data.text, "new", false, data.mode);
+      const destination = await loadFile(project, a.destination);
+      const current = await loadFile(project, f);
+      if (saved.sha256 !== data.sha256 || destination.sha256 !== data.sha256 ||
+          current.sha256 !== data.sha256)
+        throw Error("File changed during move; source retained");
+      await fs.unlink(current.target);
       return { moved: true, sha256: data.sha256 };
     }
     case "search_start":
