@@ -12,7 +12,7 @@ const run = promisify(execFile);
 // Explicit release inputs: never copy state, Git metadata, server DB code,
 // environment files, or a user's home directory into a public download.
 const runtimeFiles = [
-  "agent.mjs", "lib/agent-doctor.mjs", "lib/agent-connection.mjs",
+  "agent.mjs", "lib/agent-doctor.mjs", "lib/agent-connection.mjs", "lib/agent-runtime.mjs",
   "lib/agent-operations.mjs", "lib/security.mjs", "lib/catalog.mjs",
   "lib/workspace.mjs", "lib/terminal.mjs", "lib/developer-tools.mjs",
   "lib/media-catalog.mjs", "lib/media-studio.mjs",

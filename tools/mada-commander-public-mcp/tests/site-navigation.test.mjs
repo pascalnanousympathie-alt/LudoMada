@@ -44,10 +44,10 @@ test("menu and OS selection update the actual page visibility and keyboard state
  assert.equal(els.get("unixPanel").hidden,true);
  assert.equal(els.get("windowsPanel").hidden,false);
  assert.equal(attrs["osWindows:aria-pressed"],"true");
- assert.equal(els.get("reconnectCommand").textContent,'& "$env:LOCALAPPDATA\\MadaCommander\\mada-commander.cmd" run');
+ assert.equal(els.get("reconnectCommand").textContent,'& "$env:LOCALAPPDATA\\MadaCommander\\mada-commander.cmd" connect');
  assert.equal(els.get("pairPreview").textContent,'& "$env:LOCALAPPDATA\\MadaCommander\\mada-commander.cmd" pair "https://example.invalid"');
  els.get("osUnix").onclick();
- assert.equal(els.get("reconnectCommand").textContent,'"$HOME/.local/bin/mada-commander" run');
+ assert.equal(els.get("reconnectCommand").textContent,'"$HOME/.local/bin/mada-commander" connect');
  assert.equal(els.get("pairPreview").textContent,'"$HOME/.local/bin/mada-commander" pair "https://example.invalid"');
  for(const id of ["reconnectCommand","startCommand","pairPreview","pairCommand","projectCommand"])assert.doesNotMatch(els.get(id).textContent,/\bnpm\b|install --global|\.tgz/);
 });

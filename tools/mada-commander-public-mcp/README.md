@@ -244,3 +244,13 @@ failures, and in-memory completion retries avoid replaying work on network loss.
 See AGENT_INSTALL.md for the process-lifetime and ambiguous receipt limitations.
 The production-build regression test keeps PGlite and mock billing fixtures
 isolated from Vercel production identity, without loosening runtime billing gates.
+
+
+### Managed connection lifecycle
+The v0.1.2 candidate provides connect/supervise, disconnect, restart,
+connection-status, logs, resources, version and explicit uncertain-job recover.
+Exclusive local leases, a metadata-only journal, owner-scoped idempotent
+completion, and unresolved running-job checks prevent blind replay. The
+dashboard refreshes recent heartbeat status for the signed-in user's visible
+devices page; it cannot know an offline device's exact state. See
+AGENT_INSTALL.md. No additional public tools, startup activation or payments.

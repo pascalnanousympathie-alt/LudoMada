@@ -24,11 +24,12 @@ export function reconnectDelay(attempt,error,random=Math.random){
 export async function runAgentConnection({
   heartbeat,poll,once=false,log=console.log,warn=console.error,
   sleep=(ms,signal)=>delay(ms,undefined,{signal}),random=Math.random,
-  now=Date.now,startInterval=setInterval,stopInterval=clearInterval
+  now=Date.now,startInterval=setInterval,stopInterval=clearInterval,
+  signal,onState=async()=>{}
 }){
   // --once is deliberately bounded. Failures are nonzero exit status,
   // not an apparently successful execution or an unbounded background retry.
-  if(once){await heartbeat();await poll();log("Connected; one polling cycle confirmed.");return;}
+  if(once){if(signal?.aborted)return;await heartbeat();await onState("connected");if(!signal?.aborted)await poll();log("One polling cycle finished.");return;}
   let connected=false,heartbeatHealthy=false,failures=0,lastHeartbeat=-Infinity;
   let pendingHeartbeat=null,backgroundError=null,sleepController=null,stopping=false;
   function sendHeartbeat(){
@@ -45,6 +46,9 @@ export async function runAgentConnection({
     catch(error){if(!controller.signal.aborted)throw error;}
     finally{if(sleepController===controller)sleepController=null;}
   }
+  const onAbort=()=>{stopping=true;sleepController?.abort();};
+  signal?.addEventListener("abort",onAbort,{once:true});
+  if(signal?.aborted)onAbort();
   const takeBackgroundError=()=>{const e=backgroundError;backgroundError=null;return e;};
   // An independent heartbeat keeps long-running jobs visible, but does not
   // create a second network retry loop while the service is unreachable.
@@ -57,11 +61,12 @@ export async function runAgentConnection({
     });
   },30000);
   try{
-    for(;;){
+    while(!stopping){
       try{
         if(backgroundError)throw takeBackgroundError();
-        if(!connected||now()-lastHeartbeat>=30000){await sendHeartbeat();heartbeatHealthy=true;}
+        if(!connected||now()-lastHeartbeat>=30000){await sendHeartbeat();heartbeatHealthy=true;await onState("connected");}
         if(backgroundError)throw takeBackgroundError();
+        if(stopping)break;
         await poll();
         if(backgroundError)throw takeBackgroundError();
         if(!connected){
@@ -69,13 +74,15 @@ export async function runAgentConnection({
           connected=true;
         }
         failures=0;
-        await wait(15000);
+        if(!stopping)await wait(15000);
       }catch(error){
         const concurrent=takeBackgroundError();
         // An authenticated permanent rejection must never be hidden by a
         // simultaneous transport failure.
         const issue=!retryable(error)?error:concurrent||error;
         if(!retryable(issue))throw issue;
+        if(stopping)break;
+        await onState("reconnecting");
         connected=false;heartbeatHealthy=false;failures=Math.min(failures+1,6);
         const ms=reconnectDelay(failures,issue,random);
         warn("Connection interrupted. Retrying automatically in "+Math.ceil(ms/1000)+"s. "+issue.message);
@@ -85,6 +92,7 @@ export async function runAgentConnection({
   }finally{
     stopping=true;
     stopInterval(timer);
+    signal?.removeEventListener("abort",onAbort);
     sleepController?.abort();
     // No new jobs or heartbeat are started after shutdown. Let an already
     // submitted heartbeat settle; the transport has a bounded timeout.
