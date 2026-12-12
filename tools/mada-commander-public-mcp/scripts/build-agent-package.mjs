@@ -89,8 +89,10 @@ export async function buildAgentPackage(output = path.join(root, "public", "down
     await fs.mkdir(output, { recursive: true });
     const npmArgs = ["pack", "--offline", "--ignore-scripts", "--json", "--pack-destination", output];
     const cli = process.env.npm_execpath;
-    const result = cli ? await run(process.execPath, [cli, ...npmArgs], { cwd: stage, timeout: 120000, maxBuffer: 4*1024*1024 })
-      : await run("npm", npmArgs, { cwd: stage, timeout: 120000, maxBuffer: 4*1024*1024 });
+    // Bound offline packing separately from fixture installation on slower Termux.
+    const packTimeoutMs = process.platform === "android" ? 300000 : 120000;
+    const result = cli ? await run(process.execPath, [cli, ...npmArgs], { cwd: stage, timeout: packTimeoutMs, maxBuffer: 4*1024*1024 })
+      : await run("npm", npmArgs, { cwd: stage, timeout: packTimeoutMs, maxBuffer: 4*1024*1024 });
     const [packed] = JSON.parse(result.stdout);
     const expected = new Set([...runtimeFiles, "tool-catalog.json", "package.json", "npm-shrinkwrap.json"]);
     const actual = new Set(packed.files.map(f => f.path).filter(f=>!f.startsWith("node_modules/")));
