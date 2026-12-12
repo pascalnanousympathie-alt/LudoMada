@@ -236,3 +236,11 @@ The Vercel output now includes a versioned public npm tarball, release manifest 
 
 ### Install once, connect separately
 The home page presents two independent commands. Install the package once per device or update. The connection command uses the existing per-user launcher, not npm, and works in a fresh terminal without a session-only PATH export or PowerShell alias. First use requires the signed-in user's one-time pairing code; future runs reuse the local pairing configuration. Project registration is independent. Installation tests execute the actual installed CLI against an isolated loopback fixture and verify one enrollment, two reconnects, and unchanged package/configuration. No new worker version is required to use this split.
+
+### Reconnect and recover (agent v0.1.1)
+Automatic recovery is built into the existing run command. Bounded jittered
+retry, separate healthy heartbeat, Retry-After support, nonzero permanent
+failures, and in-memory completion retries avoid replaying work on network loss.
+See AGENT_INSTALL.md for the process-lifetime and ambiguous receipt limitations.
+The production-build regression test keeps PGlite and mock billing fixtures
+isolated from Vercel production identity, without loosening runtime billing gates.

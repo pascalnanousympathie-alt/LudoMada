@@ -57,6 +57,11 @@ jobs:
         run: npm run test:installer
       - name: Run security boundary audit and unit tests
         run: npm run verify
+      - name: Verify production-build fixture isolation
+        env:
+          NODE_ENV: production
+          VERCEL_ENV: production
+        run: node --test tests/queue.test.mjs
       - name: Verify real isolated PostgreSQL migration and tenant, OAuth and quota lifecycle
         env:
           NODE_ENV: test
