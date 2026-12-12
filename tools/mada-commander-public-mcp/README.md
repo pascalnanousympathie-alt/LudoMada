@@ -6,7 +6,7 @@ This is a new, least-privilege service separate from `tools/personal-mcp-command
 
 ## Public feature boundary
 
-This branch defines 90 OAuth-scoped tools. The deployed baseline has 18. Apply the updated schema to a dedicated test database, update the local agent and test the server together before rollout. Old agents cannot execute the extended jobs. The full list is in PUBLIC_TOOL_ANNOTATIONS.md.
+This branch defines 110 OAuth-scoped tools. The deployed baseline has 18. Apply the updated schema to a dedicated test database, update the local agent and test the server together before rollout. Old agents cannot execute the extended jobs. The full list is in PUBLIC_TOOL_ANNOTATIONS.md.
 
 ### Workspace extensions
 
@@ -34,6 +34,10 @@ The 31 local media tools process PNG/JPEG/WebP images, WAV/MP3/FLAC/M4A/Ogg audi
 ### Binary artifacts and transfer
 
 Artifact listing and verified exclusive local copy support approved media, PDF, APK/AAB, Wasm and GLB types. Copy and transfer require matching file signatures, not just extensions. Explicit local agent opt-in (MADA_ENABLE_BINARY_TRANSFER=1) is required for upload/download tools because opaque binary bytes may contain private metadata and cannot reliably be redacted; only transfer non-secret artifacts. The opt-in is off by default. Transfers are bound to agent/project owner, use private temporary snapshots, expire after 30 minutes of inactivity and allow at most two active transfers (256 MiB each). Upload chunks carry at most 32 KiB, must be canonical base64 with exact offsets, and final publication checks the full SHA-256 and refuses overwrite. Downloads return up to 4 KiB and per-chunk SHA-256 to fit the existing MCP result boundary. This is a chunked MCP transport, not a high-bandwidth direct-download endpoint; large transfers may consume many metered calls. Prefer local copy for large files. Signature checks do not prove that an artifact is safe to execute or contains no private metadata. No secret-file or linked-path policy is changed.
+
+### Semantic engineering
+
+The 20 TypeScript 5.9.3 language-service and AST tools analyze JavaScript and TypeScript without executing project code. They provide definitions, semantic references, hover, diagnostics, completions, signatures, rename/format/fix previews, implementation/type definitions, call hierarchy, document highlights, imports, export types, local dependency graph and approximate AST complexity. The agent uses a bounded in-memory source snapshot (60 files, 2 MB total, 128 KB each), pinned compiler standard libraries, a separate memory-limited worker and 25-second execution deadline. Protected, linked, binary and sensitive files remain excluded. Project plugins, external dependency types, tsconfig execution and language servers for other languages are not enabled; diagnostics may be incomplete when dependencies or files are excluded. Previews never write files. All locations are project-relative and results are bounded.
 
 ### Plans and testing
 
@@ -164,7 +168,7 @@ sv restart mada-commander
 tail -n 80 "$PREFIX/var/log/sv/mada-commander/current"
 ```
 
-A current heartbeat is considered connected for 90 seconds. Server-side runtime monitoring runs every 15 minutes and checks both production aliases for health, MCP initialization, the expected 90-tool catalog after rollout, and that the Google OAuth configuration/database path fails closed for a deliberately invalid authorization transaction. The canary does not create persistent OAuth state rows and does not pretend to complete an actual user consent or token exchange; those require a dedicated end-to-end test account/approval path.
+A current heartbeat is considered connected for 90 seconds. Server-side runtime monitoring runs every 15 minutes and checks both production aliases for health, MCP initialization, the expected 110-tool catalog after rollout, and that the Google OAuth configuration/database path fails closed for a deliberately invalid authorization transaction. The canary does not create persistent OAuth state rows and does not pretend to complete an actual user consent or token exchange; those require a dedicated end-to-end test account/approval path.
 
 OAuth server failures now include a generated `x-request-id` and a redacted route-stage event. Use that ID to correlate a failure in Vercel logs. Never add OAuth codes, tokens, cookies, client secrets, or full callback URLs to logs or issue reports.
 
