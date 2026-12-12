@@ -32,6 +32,7 @@ test("installation commands are generated only from a valid same-origin release 
  assert.ok(w.includes('npm.cmd install --global --prefix "$env:LOCALAPPDATA\\MadaCommander"'));
  assert.ok(w.includes('Set-Alias mada-commander "$env:LOCALAPPDATA\\MadaCommander\\mada-commander.cmd"'));
  assert.ok(u.endsWith("mada-commander doctor")&&w.endsWith("mada-commander doctor"));
+ for(const command of [u,w])assert.doesNotMatch(command,/mada-commander (?:pair|run)|\/api\/agent\/enroll/);
  assert.equal(elements.get("releaseCommands").hidden,false);
  assert.equal(elements.get("agentHash").href,"https://example.invalid/downloads/"+fixture.filename+".sha256");
  assert.equal(requests.length,2);assert.equal(requests[1].opts.method,"HEAD");

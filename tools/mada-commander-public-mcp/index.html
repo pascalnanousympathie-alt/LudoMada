@@ -19,15 +19,20 @@ main{max-width:900px;margin:auto;padding:56px 28px 72px;min-height:calc(100vh - 
 <section data-page="home" id="home" class="home">
 <div class="home-head"><div class="kicker">Mada Commander Agent</div><h1>Install. Connect. Work.</h1><p>One terminal agent. 190 MCP tools.</p></div>
 <section class="card install" id="installAgent">
-<div class="terminal-head"><div class="os" role="group" aria-label="Operating system"><button type="button" id="osUnix" aria-pressed="true" aria-controls="unixPanel">Linux / macOS / Termux</button><button type="button" id="osWindows" aria-pressed="false" aria-controls="windowsPanel">Windows</button></div><span class="label">Node.js 20+</span></div>
+<div class="terminal-head"><strong>01 · Install once</strong><div class="os" role="group" aria-label="Operating system"><button type="button" id="osUnix" aria-pressed="true" aria-controls="unixPanel">Linux / macOS / Termux</button><button type="button" id="osWindows" aria-pressed="false" aria-controls="windowsPanel">Windows</button></div><span class="label">Node.js 20+</span></div>
 <div class="terminal"><p id="releaseStatus" class="status" aria-live="polite">Checking the published agent package...</p><div id="releaseCommands" class="hidden"><div id="unixPanel"><div class="code" id="installUnix"></div><div class="command-row"><button class="btn primary" type="button" id="copyInstallUnix">Copy install command</button></div></div><div id="windowsPanel" hidden><div class="code" id="installWindows"></div><div class="command-row"><button class="btn primary" type="button" id="copyInstallWindows">Copy install command</button></div></div><details><summary>Download &amp; checksum</summary><p class="row"><a id="agentDownload" download>Download package</a><a id="agentHash">SHA-256 checksum</a></p><p class="status" id="agentDigest"></p></details></div></div>
-<div class="meta"><span>Install as your own user · no GitHub account required</span><button class="btn" type="button" data-view="connect">Connect agent</button></div>
+<div class="meta"><span>Install once per device · repeat only for updates</span></div>
+</section>
+<section class="card install" id="linkAgent" style="margin-top:16px">
+<div class="terminal-head"><strong>02 · Link &amp; reconnect</strong><span class="label">Already installed</span></div>
+<div class="terminal"><p class="status">First use: sign in and pair your device once. Then run this command whenever you want to connect.</p><div class="code" id="reconnectCommand"></div><div class="command-row"><button class="btn primary" type="button" id="copyReconnect">Copy connection command</button></div></div>
+<div class="meta"><span>No reinstall. Uses your saved pairing.</span><button class="btn" type="button" data-view="connect">First-time pairing</button></div>
 </section>
 </section>
 <section data-page="connect" id="connect" hidden><div class="page-title"><div class="kicker">Setup</div><h1>Connect your agent</h1></div><section class="card"><div class="row"><a class="btn primary disabled" id="login" href="#readiness" aria-disabled="true" tabindex="-1">Sign-in disabled until setup is complete</a><button class="btn hidden" id="logout" type="button">Sign out</button><span class="status warn" id="sessionStatus">Sign-in is disabled until setup is complete.</span></div></section><div class="grid">
-<section class="card"><h2>1. Sign in and pair</h2><p>Use a verified Google account, then generate a short-lived one-time code. Never share that code with anyone else.</p><div class="row"><button class="btn primary" id="pairBtn" disabled>Create pairing code</button></div><div id="pairBlock" class="hidden"><p class="warn">This code expires shortly and can be used once.</p><div class="code" id="pairCode"></div><div class="row"><button class="btn" id="copyPair">Copy code</button></div><p>In the terminal where you installed the agent, run the command and paste your one-time code into the hidden prompt:</p><div class="code" id="pairCommand"></div><div class="row"><button class="btn" id="copyCommand">Copy command</button></div></div></section>
-<section class="card"><h2>2. Register a project locally</h2><p>The local agent holds your project path. The cloud sees only your alias, label, branch and short commit hash.</p><div class="code">mada-commander project-add myproject "My project" "/absolute/path/to/my/project"</div><p>Replace the alias, label and path for your own project. You must install/pair the local agent yourself.</p></section>
-<section class="card"><h2>3. Start the local agent</h2><p>Keep the agent running while you want the MCP to access your registered project. It polls the service outbound and accepts jobs from your authorized connections.</p><div class="code">mada-commander run</div><p>Stop it with Ctrl+C. Revoke it from this page whenever you no longer trust the device.</p></section>
+<section class="card"><h2>First-time pairing</h2><p>Already installed? Sign in, create a one-time code and run the pairing command. Pairing does not install the agent. Never share the code.</p><div class="code" id="pairPreview"></div><button class="btn" type="button" id="copyPairPreview">Copy pairing command</button><div class="row"><button class="btn primary" id="pairBtn" disabled>Create pairing code</button></div><div id="pairBlock" class="hidden"><p class="warn">This code expires shortly and can be used once.</p><div class="code" id="pairCode"></div><div class="row"><button class="btn" id="copyPair">Copy code</button></div><p>In the terminal where you installed the agent, run the command and paste your one-time code into the hidden prompt:</p><div class="code" id="pairCommand"></div><div class="row"><button class="btn" id="copyCommand">Copy command</button></div></div></section>
+<section class="card"><h2>2. Register a project locally</h2><p>The local agent holds your project path. The cloud sees only your alias, label, branch and short commit hash.</p><div class="code" id="projectCommand"></div><button class="btn" type="button" id="copyProjectCommand">Copy project command</button><p>Replace the alias, label and path for a project you own or administer. This is required only for new projects.</p></section>
+<section class="card"><h2>3. Start the local agent</h2><p>Keep the agent running while you want the MCP to access your registered project. It polls the service outbound and accepts jobs from your authorized connections.</p><div class="code" id="startCommand"></div><button class="btn primary" type="button" id="copyStart">Copy connection command</button><p>Reuse this command in any new terminal. Stop with Ctrl+C; no reinstall or new pairing is needed. Revoke the agent if you no longer trust the device.</p></section>
 </div></section>
 <section data-page="devices" id="devices" hidden class="stack"><div class="page-title"><div class="kicker">Account</div><h1>My devices</h1></div><section class="card"><div class="row" style="justify-content:space-between"><h2>Your paired agents</h2><button class="btn" id="refreshAgents" disabled>Refresh</button></div><p id="agentsStatus">Sign in to view or revoke your own agents.</p><div id="agents"></div></section>
 <section class="card" id="oauthConnectionsCard" style="margin-top:14px">
@@ -63,9 +68,25 @@ menuToggle.onclick=()=>setMenu(menu.hidden);
 for(const b of viewButtons)b.onclick=()=>{location.hash=b.dataset.view;showView(b.dataset.view);};
 window.addEventListener("hashchange",()=>showView(currentView()));
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!menu.hidden){setMenu(false);menuToggle.focus();}});
+let selectedWindows=false;
+// Use the absolute per-user launcher so a fresh terminal needs no PATH
+// export, PowerShell alias or npm invocation to reconnect.
+function launchCommand(action,windows){
+ const launcher=windows?'& "$env:LOCALAPPDATA\\MadaCommander\\mada-commander.cmd"':'"$HOME/.local/bin/mada-commander"';
+ if(action==="run")return launcher+" run";
+ if(action==="pair")return launcher+' pair "'+location.origin+'"';
+ if(action==="project-add")return launcher+(windows?' project-add myproject "My project" "C:\\path\\to\\project"':' project-add myproject "My project" "/absolute/path/to/project"');
+ throw Error("Invalid launcher action");
+}
 function showOS(windows){
+ selectedWindows=windows;
  $("unixPanel").hidden=windows;$("windowsPanel").hidden=!windows;
  $("osUnix").setAttribute("aria-pressed",String(!windows));$("osWindows").setAttribute("aria-pressed",String(windows));
+ $("reconnectCommand").textContent=launchCommand("run",windows);
+ $("startCommand").textContent=launchCommand("run",windows);
+ $("pairPreview").textContent=launchCommand("pair",windows);
+ $("pairCommand").textContent=launchCommand("pair",windows);
+ $("projectCommand").textContent=launchCommand("project-add",windows);
 }
 $("osUnix").onclick=()=>showOS(false);
 $("osWindows").onclick=()=>showOS(true);
@@ -93,7 +114,7 @@ async function loadAgentRelease(){
   releaseStatus.className="status ok";
  }catch{releaseStatus.textContent="The agent download is not available yet. Do not use a different installer.";releaseStatus.className="status warn";}
 }
-for(const [button,field] of [["copyInstallUnix","installUnix"],["copyInstallWindows","installWindows"]]){
+for(const [button,field] of [["copyInstallUnix","installUnix"],["copyInstallWindows","installWindows"],["copyReconnect","reconnectCommand"],["copyStart","startCommand"],["copyPairPreview","pairPreview"],["copyProjectCommand","projectCommand"]]){
  $(button).onclick=async()=>{try{await navigator.clipboard.writeText($(field).textContent);$(button).textContent="Copied";}catch{$(button).textContent="Select and copy the command manually";}};
 }
 loadAgentRelease();
@@ -171,7 +192,7 @@ $("pairBtn").onclick=async()=>{
  try{
   const d=await api("/api/agent/pair-code","POST",{});
   $("pairCode").textContent=d.pairCode;
-  $("pairCommand").textContent='mada-commander pair "'+location.origin+'"';
+  $("pairCommand").textContent=launchCommand("pair",selectedWindows);
   $("pairBlock").classList.remove("hidden");
  }catch(e){$("agentsStatus").textContent=e.message;$("agentsStatus").className="status err";}
  finally{$("pairBtn").disabled=!signedIn;}
