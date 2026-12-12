@@ -13,6 +13,16 @@ if (JSON.stringify(packaged) !== JSON.stringify(m)) issues.push("draft package m
 const manifest=JSON.parse(await fs.readFile(path.join(path.dirname(file),"draft-package","mcp.json"),"utf8"));
 const server=manifest.mcpServers?.["mada-commander"],auth=server?.extensions?.["com.openai"]?.auth;
 if(server?.url!=="https://mada-commander-public-mcp.vercel.app/mcp"||auth?.type!=="oauth"||auth?.client?.mode!=="cimd"||auth?.authorizationUrl!=="https://mada-commander-public-mcp.vercel.app/oauth/authorize"||auth?.tokenUrl!=="https://mada-commander-public-mcp.vercel.app/oauth/token")issues.push("MCP manifest OAuth endpoints and CIMD mode must match the canonical server");
+const assetsDir=path.join(path.dirname(file),"draft-package");
+for(const key of ["logo","composerIcon","logoDark","composerIconDark"]){
+  if(i?.[key]!=="./assets/logo.svg"){issues.push("missing or unexpected icon path: "+key);continue;}
+  try{
+    const asset=path.join(assetsDir,"assets","logo.svg"),info=await fs.lstat(asset);
+    if(!info.isFile()||info.isSymbolicLink()||info.size>5*1024*1024)throw Error("invalid icon");
+    const xml=await fs.readFile(asset,"utf8");
+    if(!xml.includes('viewBox="0 0 256 256"')||!xml.includes('width="256" height="256"')||/<script|<foreignObject|<image|\bhref\s*=/i.test(xml))throw Error("invalid icon SVG");
+  }catch{issues.push("invalid or missing bundled icon: "+key);}
+}
 const requiredText = ["displayName", "shortDescription", "longDescription", "developerName", "category", "websiteURL", "supportURL", "privacyPolicyURL", "termsOfServiceURL"];
 if (!i) issues.push("extensions.com.openai.interface is missing");
 for (const key of requiredText) if (typeof i?.[key] !== "string" || !i[key].trim()) issues.push("missing listing field: " + key);

@@ -40,7 +40,11 @@
           "Run an approved diagnostic on my project."
         ],
         "brandColor": "#FF7900",
-        "brandColorDark": "#FF7900"
+        "brandColorDark": "#FF7900",
+        "logo": "./assets/logo.svg",
+        "composerIcon": "./assets/logo.svg",
+        "logoDark": "./assets/logo.svg",
+        "composerIconDark": "./assets/logo.svg"
       },
       "review": {
         "test_cases": {
