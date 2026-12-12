@@ -33,7 +33,7 @@ const MAX_SCAN_BYTES = 4_000_000;
 const MAX_ARTIFACT_BYTES = 256 * 1024 * 1024;
 const MAX_SOURCE_FILES = 120;
 
-async function scanTree(project, directory) {
+export async function scanTree(project, directory) {
   // Validate the requested starting directory, even if it is empty.
   const initial = await resolveWorkspacePath(project, directory, { allowRoot: true });
   if (!(await fs.lstat(initial.target)).isDirectory()) throw Error("Expected a workspace directory");
@@ -88,7 +88,7 @@ export async function boundedFile(project, relativeFile, maxBytes, consume) {
   } finally { await handle.close(); }
 }
 
-async function safeSource(project, relativeFile, maxBytes) {
+export async function safeSource(project, relativeFile, maxBytes) {
   return boundedFile(project, relativeFile, maxBytes, async (handle, stat) => {
     const bytes = Buffer.alloc(stat.size);
     let offset = 0;

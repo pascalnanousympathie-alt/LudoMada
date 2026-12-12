@@ -115,4 +115,24 @@ Queued operations change queue state. Account summaries only read data.
 |`mada_binary_download_start`|false|false|false|Snapshot an explicitly approved non-secret binary artifact for chunked export; requires local opt-in. Queue on a paired agent and poll mada_job_status.|
 |`mada_binary_download_chunk`|false|false|false|Read a bounded base64 chunk from an owned approved artifact snapshot; requires local opt-in. Queue on a paired agent and poll mada_job_status.|
 |`mada_binary_download_close`|false|true|false|Release an owned private download snapshot without modifying the source artifact. Queue on a paired agent and poll mada_job_status.|
+|`mada_code_parse`|false|false|false|Parse JavaScript or TypeScript into an AST and report syntax diagnostics and node counts. Queue on a paired agent and poll mada_job_status.|
+|`mada_code_outline`|false|false|false|Return a bounded TypeScript language-service document symbol outline. Queue on a paired agent and poll mada_job_status.|
+|`mada_code_imports`|false|false|false|Inspect static imports, exports and literal dynamic imports using the TypeScript AST. Queue on a paired agent and poll mada_job_status.|
+|`mada_go_to_definition`|false|false|false|Resolve an actual TypeScript or JavaScript definition at a one-based source position. Queue on a paired agent and poll mada_job_status.|
+|`mada_semantic_references`|false|false|false|Find semantic references using TypeScript symbol resolution, not text matching. Queue on a paired agent and poll mada_job_status.|
+|`mada_code_hover`|false|false|false|Return bounded TypeScript type and documentation information at a source position. Queue on a paired agent and poll mada_job_status.|
+|`mada_code_diagnostics`|false|false|false|Compute syntactic and semantic TypeScript diagnostics in the bounded project snapshot. Queue on a paired agent and poll mada_job_status.|
+|`mada_code_completions`|false|false|false|Return TypeScript language-service completion suggestions at a source position. Queue on a paired agent and poll mada_job_status.|
+|`mada_code_signature_help`|false|false|false|Return available TypeScript call signatures and active parameter information. Queue on a paired agent and poll mada_job_status.|
+|`mada_code_rename_preview`|false|false|false|Preview semantic rename locations without editing any source files. Queue on a paired agent and poll mada_job_status.|
+|`mada_code_format_preview`|false|false|false|Preview TypeScript formatting text edits without modifying source. Queue on a paired agent and poll mada_job_status.|
+|`mada_code_implementation`|false|false|false|Resolve implementation locations for the selected TypeScript symbol. Queue on a paired agent and poll mada_job_status.|
+|`mada_code_type_definition`|false|false|false|Resolve the selected symbol's TypeScript type definition. Queue on a paired agent and poll mada_job_status.|
+|`mada_code_call_hierarchy`|false|false|false|Inspect incoming and outgoing TypeScript call hierarchy relationships. Queue on a paired agent and poll mada_job_status.|
+|`mada_code_unused_symbols`|false|false|false|Report TypeScript diagnostics for unused locals, parameters and imports. Queue on a paired agent and poll mada_job_status.|
+|`mada_code_dependency_graph`|false|false|false|Resolve bounded local source import relationships using TypeScript module resolution. Queue on a paired agent and poll mada_job_status.|
+|`mada_code_complexity`|false|false|false|Compute AST-based branch counts and approximate cyclomatic complexity per function. Queue on a paired agent and poll mada_job_status.|
+|`mada_code_export_symbols`|false|false|false|Inspect actual exported module symbols and their TypeScript types. Queue on a paired agent and poll mada_job_status.|
+|`mada_code_fix_preview`|false|false|false|Preview TypeScript code fixes for diagnostics at a source position without applying edits. Queue on a paired agent and poll mada_job_status.|
+|`mada_code_document_highlights`|false|false|false|Return semantic read/write/reference highlight locations in the selected document. Queue on a paired agent and poll mada_job_status.|
 |`mada_support`|true|false|false|Explain how to diagnose a disconnected agent, failed job or quota issue.|
