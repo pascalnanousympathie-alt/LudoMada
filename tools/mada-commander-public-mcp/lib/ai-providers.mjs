@@ -58,7 +58,15 @@ function materialize(value){
  return value instanceof Map?Object.fromEntries([...value].map(([k,v])=>[k,materialize(v)])):value;
 }
 function get(source,name){
- let v=source;for(const k of name.split(".")){if(!plain(v)||!Object.hasOwn(v,k))return undefined;v=v[k];}return v;
+ if(!fieldPath(name))return undefined;
+ let v=source;
+ for(const k of name.split(".")){
+  if(!plain(v))return undefined;
+  const descriptor=Object.getOwnPropertyDescriptor(v,k);
+  if(!descriptor||!Object.hasOwn(descriptor,"value"))return undefined;
+  v=descriptor.value;
+ }
+ return v;
 }
 function validateMapping(op,m){
  if(!exact(m,["tool","inputs","outputs"],["defaults"])||typeof m.tool!=="string"||!TOOL.test(m.tool)||!plain(m.inputs)||!plain(m.outputs))fail("Invalid AI provider operation mapping");

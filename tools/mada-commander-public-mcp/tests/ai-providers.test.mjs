@@ -72,6 +72,8 @@ test("all ten AI adapters use real local MCP protocol, ownership and explicit me
   const bad=structuredClone(configured);bad.providers[0].operations.text_generate.inputs.prompt=field;
   await put(providerFile,bad);await assert.rejects(()=>call("ai_provider_status",{}),/canonical operation input/);
  }
+ const badOutput=structuredClone(configured);badOutput.providers[0].operations.text_generate.outputs.text="result.constructor.prototype";
+ await put(providerFile,badOutput);await assert.rejects(()=>call("ai_provider_status",{}),/Invalid AI provider result mapping/);
  const badDefault=structuredClone(configured);badDefault.providers[0].operations.text_generate.defaults=JSON.parse('{"nested":{"__proto__":{"polluted":true}}}');
  await put(providerFile,badDefault);await assert.rejects(()=>call("ai_provider_status",{}),/noncredential AI provider defaults/);
  const duplicate=structuredClone(configured);duplicate.providers[0].operations.image_generate.inputs.height="size.width";
