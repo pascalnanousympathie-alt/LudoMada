@@ -24,8 +24,11 @@ try {
  // Offline install from the already-locked dependency cache. No global system
  // paths or user's existing configuration are modified.
  const args=["install","--global","--prefix",prefix,"--offline","--cache",path.join(scratch,"empty-cache"),"--ignore-scripts","--no-audit","--no-fund",archive];
- if(npm)await run(process.execPath,[npm,...args],{env,timeout:90000});
- else await run("npm",args,{env,timeout:90000});
+ // Termux may take longer to extract the bundled offline archive; keep all
+ // installer integrity/assertion checks, and preserve the native CI timeout.
+ const installTimeoutMs=process.platform==="android"?300000:90000;
+ if(npm)await run(process.execPath,[npm,...args],{env,timeout:installTimeoutMs});
+ else await run("npm",args,{env,timeout:installTimeoutMs});
  const installed=path.join(prefix,process.platform==="win32"?"node_modules":"lib/node_modules","mada-commander-agent");
  const bin=path.join(prefix,process.platform==="win32"?"mada-commander.cmd":"bin/mada-commander");
  assert.ok((await fs.stat(bin)).isFile());
