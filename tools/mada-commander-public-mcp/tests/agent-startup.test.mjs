@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
+import {SaxesParser} from "saxes";
 import {startupSpec,manageStartup,matchesTask} from "../lib/agent-startup.mjs";
 test("all four startup definitions are explicit user-level supervisor launchers",()=>{
  const base={home:"/home/user",node:"/usr/bin/node",script:"/home/user/agent.mjs",stateDir:"/home/user/state",uid:1000,prefix:""};
@@ -33,4 +34,20 @@ test("startup manager refuses implicit activation and foreign definitions; verif
  await fs.writeFile(file,original);
  assert.equal((await manageStartup({...opts,action:"disable",confirm:true})).definitionPresent,false);
  assert.equal(enabled,false);
+});
+
+test("XML text round trips unusual paths and rejects invalid XML scalar values",()=>{
+ const mac={platform:"darwin",home:"/home/user",node:"/a & b/node",script:"/a <b> ' \" 😃/agent.mjs",stateDir:"/home/user/state",uid:1000,prefix:""};
+ const definition=startupSpec(mac);
+ const strings=[];let active=false,value="";
+ const parser=new SaxesParser();
+ parser.on("opentag",t=>{if(t.name==="string"){active=true;value="";}});
+ parser.on("text",s=>{if(active)value+=s;});
+ parser.on("closetag",t=>{if(t.name==="string"){strings.push(value);active=false;}});
+ parser.write(definition.body).close();
+ assert.deepEqual(strings,["com.madacommander.agent",mac.node,mac.script,"supervise"]);
+ const win=startupSpec({platform:"win32",home:"C:\\Users\\Test",node:"C:\\A & B\\node.exe",script:"C:\\A & B\\\u{1f603}\\agent.mjs",stateDir:"C:\\Users\\Test\\state",sid:"S-1-5-21-1-2-3-1001"});
+ assert.equal(matchesTask(win.body,win),true);
+ assert.throws(()=>startupSpec({...mac,script:"/bad\uD800/agent.mjs"}),/forbidden in XML/);
+ assert.throws(()=>startupSpec({...mac,script:"/bad\uFFFE/agent.mjs"}),/forbidden in XML/);
 });

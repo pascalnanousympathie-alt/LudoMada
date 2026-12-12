@@ -8,7 +8,19 @@ import {privateDirectory,acquireLock,readLock,RuntimeBlocked} from "./agent-runt
 
 const exec=promisify(execFile);
 const label="com.madacommander.agent",unit="mada-commander-agent.service";
-const xml=s=>String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&apos;");
+// These values are XML text nodes, not markup or attributes. Encode every
+// Unicode scalar as a decimal XML character reference, rejecting scalars
+// forbidden by XML 1.0. This avoids chained string substitutions entirely.
+function xml(value){
+ let out="";
+ for(const char of String(value)){
+  const cp=char.codePointAt(0);
+  if(!(cp===9||cp===10||cp===13||(cp>=32&&cp<=0xd7ff)||(cp>=0xe000&&cp<=0xfffd)||(cp>=0x10000&&cp<=0x10ffff)))
+    throw new RuntimeBlocked("Startup path contains a character forbidden in XML 1.0.");
+  out+="&#"+cp+";";
+ }
+ return out;
+}
 const sh=s=>"'"+s.replaceAll("'","'\\''")+"'";
 const systemd=s=>'"'+s.replaceAll("\\","\\\\").replaceAll('"','\\"').replaceAll("%","%%").replaceAll("$","$$")+'"';
 const sidPattern=/^S-1-\d+(?:-\d+){1,14}$/;

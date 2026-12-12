@@ -117,3 +117,6 @@ MADA_PAUSE_LOW_BATTERY=1 pause new claims when load is high or a readable
 Linux/Android battery is discharging below 15 percent. Unknown battery
 information is reported as null. No running job is forcibly killed; this is
 not system-wide resource enforcement.
+
+## v0.1.4 prelaunch verification
+The startup XML text serializer emits valid XML 1.0 character references and rejects forbidden Unicode values; it does not use a manual chain of replacements. The release CI builds the pinned v0.1.3 candidate and the current release, installs real bundled tarballs in an isolated per-user prefix, then runs the installed CLI to upgrade and roll back. It verifies all 190 tool schemas and the exact unchanged fixture pairing bytes. Native login/reboot, live OAuth and provider/payment activation remain independent gates. No automatic OS startup registration occurs in these tests.
