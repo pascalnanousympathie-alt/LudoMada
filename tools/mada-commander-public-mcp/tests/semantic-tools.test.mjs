@@ -72,7 +72,7 @@ test("syntax-only tools report parse errors without constructing a type program"
   assert.ok(parsed.syntax.length>0,"invalid TypeScript syntax must be reported");
   assert.equal(parsed.syntax[0].location.relativeFile,"bad.ts");
   assert.ok(parsed.syntax[0].message.length>0);
-  const complexity=await runExtra(project,{op:"code_complexity",args:{relativeFile:"branch.ts"}});
+  const complexity=await runExtra(project,{op:"code_complexity",args:{relativeFile:"branch.ts",limit:30}});
   assert.ok(complexity.items.some(x=>x.name==="branch"&&x.approximateCyclomaticComplexity===2));
   assert.equal(await fs.readFile(path.join(root,"bad.ts"),"utf8"),bad);
   assert.equal(await fs.readFile(path.join(root,"branch.ts"),"utf8"),branch);
