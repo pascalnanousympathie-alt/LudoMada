@@ -22,6 +22,8 @@ import { androidOperations } from "./android-catalog.mjs";
 import { runAndroid } from "./android-tools.mjs";
 import { nativeOperations } from "./native-catalog.mjs";
 import { runNative } from "./native-tools.mjs";
+import { browserOperations } from "./browser-catalog.mjs";
+import { runBrowser } from "./browser-qa.mjs";
 import { projectAnalyze, sourceScan, binaryChecksum, toolchainCapabilities } from "./developer-tools.mjs";
 
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -197,6 +199,7 @@ export async function runExtra(project, { op, args: a }) {
   if (Object.hasOwn(semanticOperations, op)) return runSemantic(project, op, a);
   if (Object.hasOwn(androidOperations, op)) return runAndroid(project, op, a);
   if (Object.hasOwn(nativeOperations, op)) return runNative(project, op, a);
+  if (Object.hasOwn(browserOperations, op)) return runBrowser(project, owner, op, a);
   switch (op) {
     case "project_analyze": return projectAnalyze(project, a.directory);
     case "code_index":
