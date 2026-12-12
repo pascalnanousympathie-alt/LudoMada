@@ -17,6 +17,10 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),".."),run=p
 const scratch=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),"mada-real-release-")));
 const home=path.join(scratch,"home"),downloads=path.join(scratch,"downloads"),oldTree=path.join(scratch,"baseline");
 const win=process.platform==="win32",prefix=win?path.join(home,"MadaCommander"):path.join(home,".local");
+// The Android fixture performs the same real offline npm installs on slower storage.
+// Keep the native CI bounds unchanged and never bypass digest/confirmation checks.
+const baselineBuildTimeoutMs=process.platform==="android"?360000:180000;
+const offlineInstallTimeoutMs=process.platform==="android"?300000:120000;
 const installed=path.join(prefix,...(win?["node_modules","mada-commander-agent"]:["lib","node_modules","mada-commander-agent"]));
 const state=path.join(home,".config","mada-commander");
 const base="https://release.invalid";
@@ -39,7 +43,7 @@ try{
  const oldDownloads=path.join(scratch,"old-downloads");
  const oldBuilder=pathToFileURL(path.join(oldRoot,"scripts","build-agent-package.mjs")).href;
  const builderCode="import {buildAgentPackage} from "+JSON.stringify(oldBuilder)+";await buildAgentPackage(process.argv[1]);";
- await run(process.execPath,["--input-type=module","-e",builderCode,oldDownloads],{cwd:oldRoot,env:{...env,npm_execpath:npm},timeout:180000,maxBuffer:4*1024*1024});
+ await run(process.execPath,["--input-type=module","-e",builderCode,oldDownloads],{cwd:oldRoot,env:{...env,npm_execpath:npm},timeout:baselineBuildTimeoutMs,maxBuffer:4*1024*1024});
  const old=JSON.parse(await fs.readFile(path.join(oldDownloads,"agent-release.json"),"utf8"));
  assert.equal(old.version,"0.1.3");
  const next=await buildAgentPackage(downloads);
@@ -56,7 +60,7 @@ try{
  const nextCache=await cachedRelease(state,base,next.version);
  assert.equal(nextCache.manifest.sha256,next.sha256);
  // Actual offline per-user npm install, with an empty isolated cache.
- await run(process.execPath,[npm,"install","--global","--prefix",prefix,"--offline","--ignore-scripts","--no-audit","--no-fund",oldCache.file],{cwd:home,env,timeout:120000,maxBuffer:1024*1024});
+ await run(process.execPath,[npm,"install","--global","--prefix",prefix,"--offline","--ignore-scripts","--no-audit","--no-fund",oldCache.file],{cwd:home,env,timeout:offlineInstallTimeoutMs,maxBuffer:1024*1024});
  const agent=path.join(installed,"agent.mjs"),cfg=path.join(state,"agent.json");
  const config=JSON.stringify({agentId:randomUUID(),agentToken:randomUUID(),serverBaseUrl:base,projects:[]})+"\n";
  await fs.writeFile(cfg,config,{mode:0o600,flag:"wx"});
