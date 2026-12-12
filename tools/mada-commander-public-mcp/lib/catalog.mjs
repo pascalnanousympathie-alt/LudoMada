@@ -1,5 +1,6 @@
 import { REQUIRED_SCOPE } from "./security.mjs";
 import { mediaOperations } from "./media-catalog.mjs";
+import { artifactOperations } from "./artifact-catalog.mjs";
 
 const str = (maxLength, minLength = 1) => ({ type: "string", minLength, maxLength });
 const num = (maximum) => ({ type: "integer", minimum: 0, maximum });
@@ -95,6 +96,7 @@ const operations = {
   binary_checksum: ["Compute SHA-256 for a supported project artifact up to 256 MiB without returning raw bytes.", source],
   toolchain_capabilities: ["Report fixed local developer and media executable availability without running programs.", {}],
   ...mediaOperations,
+  ...artifactOperations,
   support: ["Explain how to diagnose a disconnected agent, failed job or quota issue.", {}, "account"],
 };
 export const extraTools = Object.entries(operations).map(([key, [description, fields, kind]]) => {

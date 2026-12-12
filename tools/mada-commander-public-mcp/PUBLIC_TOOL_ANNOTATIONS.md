@@ -105,4 +105,14 @@ Queued operations change queue state. Account summaries only read data.
 |`mada_video_rotate`|false|true|false|Rotate local video clockwise while preserving audio when present. Queue on a paired agent and poll mada_job_status.|
 |`mada_video_speed`|false|true|false|Adjust local video speed and audio tempo together. Queue on a paired agent and poll mada_job_status.|
 |`mada_video_merge`|false|true|false|Concatenate two local videos with matching audio presence, scaling to the first video dimensions. Queue on a paired agent and poll mada_job_status.|
+|`mada_artifact_list`|false|false|false|List approved binary artifacts in a bounded registered project tree, excluding protected and linked paths. Queue on a paired agent and poll mada_job_status.|
+|`mada_artifact_copy`|false|true|false|Copy an approved binary artifact locally, verify its SHA-256, and refuse overwrite. Queue on a paired agent and poll mada_job_status.|
+|`mada_binary_upload_start`|false|true|false|Reserve a private local transfer for an approved non-secret artifact with declared size and SHA-256; requires agent opt-in. Queue on a paired agent and poll mada_job_status.|
+|`mada_binary_upload_append`|false|true|false|Append canonical base64 at the exact returned byte offset; requires agent binary-transfer opt-in. Queue on a paired agent and poll mada_job_status.|
+|`mada_binary_upload_status`|false|false|false|Inspect an owned upload transfer's size and next byte offset without returning its contents. Queue on a paired agent and poll mada_job_status.|
+|`mada_binary_upload_finish`|false|true|false|Verify the complete uploaded artifact's format, length and SHA-256, then publish without overwrite. Queue on a paired agent and poll mada_job_status.|
+|`mada_binary_upload_cancel`|false|true|false|Discard only the owned private temporary upload; existing project files are unchanged. Queue on a paired agent and poll mada_job_status.|
+|`mada_binary_download_start`|false|false|false|Snapshot an explicitly approved non-secret binary artifact for chunked export; requires local opt-in. Queue on a paired agent and poll mada_job_status.|
+|`mada_binary_download_chunk`|false|false|false|Read a bounded base64 chunk from an owned approved artifact snapshot; requires local opt-in. Queue on a paired agent and poll mada_job_status.|
+|`mada_binary_download_close`|false|true|false|Release an owned private download snapshot without modifying the source artifact. Queue on a paired agent and poll mada_job_status.|
 |`mada_support`|true|false|false|Explain how to diagnose a disconnected agent, failed job or quota issue.|

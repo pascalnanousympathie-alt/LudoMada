@@ -14,6 +14,8 @@ import { validateExtra } from "./catalog.mjs";
 import { terminal } from "./terminal.mjs";
 import { runMedia } from "./media-studio.mjs";
 import { mediaOperations } from "./media-catalog.mjs";
+import { artifactOperations } from "./artifact-catalog.mjs";
+import { runArtifact } from "./artifact-transfer.mjs";
 import { projectAnalyze, sourceScan, binaryChecksum, toolchainCapabilities } from "./developer-tools.mjs";
 
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -185,6 +187,7 @@ export async function runExtra(project, { op, args: a }) {
   const owner = JSON.stringify([project.agentId, project.projectId, await fs.realpath(project.path)]);
   const f = a.relativeFile;
   if (Object.hasOwn(mediaOperations, op)) return runMedia(project, op, a);
+  if (Object.hasOwn(artifactOperations, op)) return runArtifact(project, owner, op, a);
   switch (op) {
     case "project_analyze": return projectAnalyze(project, a.directory);
     case "code_index":

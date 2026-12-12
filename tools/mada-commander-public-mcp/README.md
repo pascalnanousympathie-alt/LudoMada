@@ -6,7 +6,7 @@ This is a new, least-privilege service separate from `tools/personal-mcp-command
 
 ## Public feature boundary
 
-This branch defines 80 OAuth-scoped tools. The deployed baseline has 18. Apply the updated schema to a dedicated test database, update the local agent and test the server together before rollout. Old agents cannot execute the extended jobs. The full list is in PUBLIC_TOOL_ANNOTATIONS.md.
+This branch defines 90 OAuth-scoped tools. The deployed baseline has 18. Apply the updated schema to a dedicated test database, update the local agent and test the server together before rollout. Old agents cannot execute the extended jobs. The full list is in PUBLIC_TOOL_ANNOTATIONS.md.
 
 ### Workspace extensions
 
@@ -30,6 +30,10 @@ This branch defines 80 OAuth-scoped tools. The deployed baseline has 18. Apply t
 ### Local media studio
 
 The 31 local media tools process PNG/JPEG/WebP images, WAV/MP3/FLAC/M4A/Ogg audio and MP4/MOV/WebM/MKV video. FFmpeg/FFprobe and English Tesseract must be available on the paired device. Output extension selects a fixed encoder. Inputs are snapshotted from bounded registered workspace files, metadata is omitted from probe results, external track references are disabled, and output publication refuses existing files. Inputs are limited to 128 MiB each, outputs to 64 MiB, dimensions to 4096 pixels per axis and 12 million pixels total, and timed media to 600 seconds. Processing has a deadline; large jobs may be rejected. OCR output is redacted and bounded. This is local processing, not text-to-image, music or video generation. Install tools on the local agent; run npm run test:media for actual encoder/OCR tests. Public MCP server installation does not require those local executables.
+
+### Binary artifacts and transfer
+
+Artifact listing and verified exclusive local copy support approved media, PDF, APK/AAB, Wasm and GLB types. Copy and transfer require matching file signatures, not just extensions. Explicit local agent opt-in (MADA_ENABLE_BINARY_TRANSFER=1) is required for upload/download tools because opaque binary bytes may contain private metadata and cannot reliably be redacted; only transfer non-secret artifacts. The opt-in is off by default. Transfers are bound to agent/project owner, use private temporary snapshots, expire after 30 minutes of inactivity and allow at most two active transfers (256 MiB each). Upload chunks carry at most 32 KiB, must be canonical base64 with exact offsets, and final publication checks the full SHA-256 and refuses overwrite. Downloads return up to 4 KiB and per-chunk SHA-256 to fit the existing MCP result boundary. This is a chunked MCP transport, not a high-bandwidth direct-download endpoint; large transfers may consume many metered calls. Prefer local copy for large files. Signature checks do not prove that an artifact is safe to execute or contains no private metadata. No secret-file or linked-path policy is changed.
 
 ### Plans and testing
 
@@ -160,7 +164,7 @@ sv restart mada-commander
 tail -n 80 "$PREFIX/var/log/sv/mada-commander/current"
 ```
 
-A current heartbeat is considered connected for 90 seconds. Server-side runtime monitoring runs every 15 minutes and checks both production aliases for health, MCP initialization, the expected 80-tool catalog after rollout, and that the Google OAuth configuration/database path fails closed for a deliberately invalid authorization transaction. The canary does not create persistent OAuth state rows and does not pretend to complete an actual user consent or token exchange; those require a dedicated end-to-end test account/approval path.
+A current heartbeat is considered connected for 90 seconds. Server-side runtime monitoring runs every 15 minutes and checks both production aliases for health, MCP initialization, the expected 90-tool catalog after rollout, and that the Google OAuth configuration/database path fails closed for a deliberately invalid authorization transaction. The canary does not create persistent OAuth state rows and does not pretend to complete an actual user consent or token exchange; those require a dedicated end-to-end test account/approval path.
 
 OAuth server failures now include a generated `x-request-id` and a redacted route-stage event. Use that ID to correlate a failure in Vercel logs. Never add OAuth codes, tokens, cookies, client secrets, or full callback URLs to logs or issue reports.
 
