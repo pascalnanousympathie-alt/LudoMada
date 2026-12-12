@@ -52,8 +52,20 @@ function csp(scripts){
 }
 class Pipe {
  constructor(child){
-  this.child=child;this.seq=0;this.pending=new Map();this.buffer=Buffer.alloc(0);this.dead=false;this.onEvent=()=>{};
-  child.stderr.resume();
+  this.child=child;this.seq=0;this.pending=new Map();this.buffer=Buffer.alloc(0);this.dead=false;this.onEvent=()=>{};this.startupDiagnostics=new Set();let diagnosticTail="";
+  // Retain only recognized startup error categories, never browser stderr.
+  child.stderr.on("data",chunk=>{
+   diagnosticTail=(diagnosticTail+chunk.toString("utf8")).slice(-4096);
+   for(const [label,pattern] of [
+    ["socket-path-length",/Socket path too long/i],
+    ["sandbox-unavailable",/No usable sandbox|SUID sandbox|Failed to move to new namespace|unprivileged user namespace/i],
+    ["missing-runtime-library",/error while loading shared libraries/i],
+    ["display-unavailable",/Missing X server|Missing DISPLAY/i],
+    ["snap-wrapper",/snap.*chromium|chromium.*snap/i],
+    ["debugging-pipe-unavailable",/Remote debugging pipe file descriptors are not open/i],
+    ["browser-fatal-error",/FATAL:/]
+   ])if(pattern.test(diagnosticTail))this.startupDiagnostics.add(label);
+  });
   child.stdio[3].on("error",()=>this.abort());
   child.stdio[4].on("error",()=>this.abort());
   child.stdio[4].on("data",chunk=>{
@@ -76,13 +88,13 @@ class Pipe {
   if(this.dead||this.pending.size>=64)return Promise.reject(Error("Private browser session unavailable"));
   const id=++this.seq;
   return new Promise((resolve,reject)=>{
-   const timer=setTimeout(()=>{this.pending.delete(id);reject(Error("Browser command timed out: "+method));},12000);
+   const timer=setTimeout(()=>{this.pending.delete(id);reject(Error("Browser command timed out: "+method+"; diagnostics: "+([...this.startupDiagnostics].join(",")||"none")));},12000);
    this.pending.set(id,{timer,method,resolve,reject});
    const data=JSON.stringify({id,method,params,...(sessionId?{sessionId}:{})})+"\0";
    this.child.stdio[3].write(data,error=>{if(error){const item=this.pending.get(id);if(item){clearTimeout(item.timer);this.pending.delete(id);item.reject(Error("Browser pipe write failed"));}}});
   });
  }
- abort(){if(this.dead)return;this.dead=true;for(const q of this.pending.values()){clearTimeout(q.timer);q.reject(Error("Private browser process closed"));}this.pending.clear();try{this.child.kill("SIGTERM");}catch{}}
+ abort(){if(this.dead)return;this.dead=true;for(const q of this.pending.values()){clearTimeout(q.timer);q.reject(Error("Private browser process closed; diagnostics: "+([...this.startupDiagnostics].join(",")||"none")));}this.pending.clear();try{this.child.kill("SIGTERM");}catch{}}
 }
 async function destroy(id,s){
  if(sessions.get(id)===s)sessions.delete(id);
@@ -93,7 +105,7 @@ async function destroy(id,s){
   await Promise.race([new Promise(r=>s.child.once("exit",r)),pause(1500)]);
   if(s.child.exitCode===null&&s.child.signalCode===null){try{s.child.kill("SIGKILL");}catch{}await Promise.race([new Promise(r=>s.child.once("exit",r)),pause(1000)]);}
  }
- if(s.dir&&(!s.child||s.child.exitCode!==null||s.child.signalCode!==null))await fs.rm(s.dir,{recursive:true,force:true});
+ if(s.dir&&(!s.child||s.child.exitCode!==null||s.child.signalCode!==null))await fs.rm(s.dir,{recursive:true,force:true,maxRetries:6,retryDelay:150});
 }
 function touch(id,s){clearTimeout(s.timer);s.expiresAt=Date.now()+TTL;s.timer=setTimeout(()=>{if(s.busy)touch(id,s);else destroy(id,s).catch(()=>{});},TTL);s.timer.unref();}
 function own(id,owner){const s=sessions.get(id);if(!s||s.owner!==owner||s.busy||s.pipe?.dead||s.expiresAt<=Date.now())fail("Browser session unavailable");return s;}

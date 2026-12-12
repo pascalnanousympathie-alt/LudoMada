@@ -1,0 +1,42 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import {createHash} from "node:crypto";
+import yauzl from "yauzl";
+import {runExtra} from "../lib/workspace.mjs";
+import {webOperations} from "../lib/web-catalog.mjs";
+function zipEntries(file){
+ return new Promise((resolve,reject)=>yauzl.open(file,{lazyEntries:true},(e,z)=>{if(e)return reject(e);const rows=[];z.on("error",reject);z.on("entry",entry=>{rows.push(entry.fileName);z.readEntry();});z.on("end",()=>resolve(rows.sort()));z.readEntry();}));
+}
+test("all 12 local web/cloud tools inspect and package a real static fixture",async t=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),"mada-web-test-"));
+ t.after(()=>fs.rm(root,{recursive:true,force:true}));
+ const project={agentId:"fixture",projectId:"web",path:root},seen=new Set();
+ const call=async(op,args)=>{const r=await runExtra(project,{op,args});seen.add(op);return r;};
+ await fs.mkdir(path.join(root,"site","docs"),{recursive:true});
+ const index='<!doctype html><html lang="en"><head><title>Mada Web</title><meta name="description" content="Local QA"><meta name="viewport" content="width=device-width"><link rel="canonical" href="https://example.invalid/"><link rel="stylesheet" href="style.css"><link rel="manifest" href="app.webmanifest"></head><body><main><h1 id="home">Mada Web</h1><div id="dupe"></div><div id="dupe"></div><img src="missing.png"><label for="search">Search</label><input id="search"><input id="unlabelled"><button></button><a href="docs/#guide">Guide</a><a href="docs/#absent">Missing anchor</a><a href="missing.html">Missing page</a><a href="https://example.invalid/">External</a></main></body></html>';
+ const files={"site/index.html":index,"site/docs/index.html":'<!doctype html><html lang="en"><head><title>Guide</title></head><body><h1 id="guide">Guide</h1></body></html>',"site/style.css":"body { margin: 1rem; }","site/app.webmanifest":JSON.stringify({name:"Mada App",short_name:"Mada",start_url:"/",display:"standalone",icons:[{src:"icon.png",sizes:"192x192",type:"image/png"}]}),"site/vercel.json":JSON.stringify({framework:null,headers:[{source:"/(.*)",headers:[{key:"Content-Security-Policy",value:"default-src 'self'"},{key:"X-Content-Type-Options",value:"nosniff"}]}]}),"site/wrangler.json":JSON.stringify({name:"mada-test",compatibility_date:"2026-12-12",assets:{directory:"./public"}}),"site/railway.json":JSON.stringify({build:{},deploy:{}}),"site/render.yaml":"services: []\n","site/_headers":"/*\n  Referrer-Policy: no-referrer\n  X-Frame-Options: DENY\n","site/.env":"PRIVATE_FIXTURE=excluded\n"};
+ for(const [name,text] of Object.entries(files))await fs.writeFile(path.join(root,name),text);
+ const source={relativeFile:"site/index.html"},site={directory:"site",...source};
+ const parsed=await call("web_html_validate",source);assert.equal(parsed.errorCount,0);assert.ok(parsed.duplicateIds.some(x=>x.id==="dupe"&&x.count===2));
+ const links=await call("web_link_check",site);assert.equal(links.counts.missing,1);assert.equal(links.counts.missingAnchor,1);assert.equal(links.counts.external,1);assert.ok(links.items.some(x=>x.target==="docs/index.html"&&x.status==="ok"));
+ const assets=await call("web_asset_check",site);assert.equal(assets.counts.missing,1);assert.ok(assets.items.some(x=>x.target==="style.css"&&x.status==="ok"));
+ const seo=await call("web_seo_audit",source);assert.equal(seo.title,"Mada Web");assert.equal(seo.descriptionPresent,true);assert.equal(seo.canonicalPresent,true);assert.equal(seo.headingCounts.h1,1);
+ const ax=await call("web_accessibility_audit",source);assert.ok(ax.findings.some(x=>x.code==="missing-image-alt"));assert.ok(ax.findings.some(x=>x.code==="missing-field-label"));assert.ok(ax.findings.some(x=>x.code==="missing-control-name"));
+ const sizes=await call("web_bundle_inventory",{directory:"site"});assert.ok(sizes.files>=7);assert.ok(sizes.bytes>500);assert.ok(sizes.excluded>=1);
+ const routes=await call("web_route_inventory",{directory:"site"});assert.deepEqual(routes.routes.map(x=>x.route).sort(),["/","/docs/"]);
+ const manifest=await call("web_manifest_info",{relativeFile:"site/app.webmanifest"});assert.equal(manifest.display,"standalone");assert.equal(manifest.icons[0].sizes,"192x192");
+ const headers=await call("web_headers_audit",{relativeFile:"site/vercel.json"});assert.ok(headers.headers.some(x=>x.name==="content-security-policy"&&x.declared));assert.equal(headers.headers.filter(x=>x.declared).length,2);
+ const cfHeaders=await call("web_headers_audit",{relativeFile:"site/_headers"});assert.ok(cfHeaders.headers.some(x=>x.name==="referrer-policy"&&x.declared));
+ const cloud=await call("cloud_config_inventory",{directory:"site"});assert.ok(["vercel","cloudflare","railway","render"].every(p=>cloud.configs.some(x=>x.provider===p)));
+ for(const [provider,file] of [["vercel","vercel.json"],["cloudflare","wrangler.json"],["railway","railway.json"]])assert.equal((await call("cloud_config_validate",{provider,relativeFile:"site/"+file})).selectedChecksPass,true);
+ const packed=await call("web_site_package",{directory:"site",destination:"website.zip"});assert.equal(packed.deployed,false);const b=await fs.readFile(path.join(root,"website.zip"));assert.equal(packed.sha256,createHash("sha256").update(b).digest("hex"));const entries=await zipEntries(path.join(root,"website.zip"));assert.equal(entries.length,packed.entries);assert.ok(entries.includes("index.html"));assert.ok(entries.includes("docs/index.html"));assert.ok(!entries.includes(".env"));
+ await assert.rejects(()=>call("web_site_package",{directory:"site",destination:"website.zip"}));
+ await assert.rejects(()=>call("web_html_validate",{relativeFile:"site/.env"}));
+ await fs.symlink(path.join(root,"site","index.html"),path.join(root,"site","linked.html"));await assert.rejects(()=>call("web_html_validate",{relativeFile:"site/linked.html"}));
+ await assert.rejects(()=>call("web_bundle_inventory",{directory:"../"}));
+ assert.deepEqual([...seen].sort(),Object.keys(webOperations).sort());
+ console.log("WEB_OPERATIONS_VERIFIED",seen.size,JSON.stringify({zipEntries:packed.entries,bytes:packed.bytes,sha256:packed.sha256}));
+});

@@ -179,4 +179,16 @@ Queued operations change queue state. Account summaries only read data.
 |`mada_browser_network`|false|false|false|Inspect local snapshot resource outcomes and blocked external request counts without headers or credential values. Queue on a paired agent and poll mada_job_status.|
 |`mada_browser_accessibility`|false|false|false|Inspect bounded computed browser accessibility roles and names, excluding field values. Queue on a paired agent and poll mada_job_status.|
 |`mada_browser_responsive_test`|false|true|false|Measure layout overflow and image loading at phone, tablet and desktop viewports, then restore the original viewport. Queue on a paired agent and poll mada_job_status.|
+|`mada_web_html_validate`|false|false|false|Parse bounded HTML with the HTML5 parser and report syntax errors and duplicate IDs. Queue on a paired agent and poll mada_job_status.|
+|`mada_web_link_check`|false|false|false|Check local HTML hyperlinks and internal anchors against a bounded workspace site inventory. No external network requests. Queue on a paired agent and poll mada_job_status.|
+|`mada_web_asset_check`|false|false|false|Check local HTML resource references against the workspace site inventory. External and unsupported references are counted, not fetched. Queue on a paired agent and poll mada_job_status.|
+|`mada_web_seo_audit`|false|false|false|Inspect static document title, meta descriptions, heading structure and metadata presence. Queue on a paired agent and poll mada_job_status.|
+|`mada_web_accessibility_audit`|false|false|false|Inspect static image alternatives, language, form labels and control names. Not full WCAG certification. Queue on a paired agent and poll mada_job_status.|
+|`mada_web_bundle_inventory`|false|false|false|Measure eligible static site files and sizes, excluding linked and protected paths. Queue on a paired agent and poll mada_job_status.|
+|`mada_web_route_inventory`|false|false|false|Discover actual static HTML page routes within the selected workspace directory. Queue on a paired agent and poll mada_job_status.|
+|`mada_web_manifest_info`|false|false|false|Parse a bounded JSON web app manifest and inspect its app metadata and declared icon entries. Queue on a paired agent and poll mada_job_status.|
+|`mada_web_headers_audit`|false|false|false|Inspect security header declarations in local Vercel JSON or Cloudflare Pages _headers configuration. Queue on a paired agent and poll mada_job_status.|
+|`mada_cloud_config_inventory`|false|false|false|Discover recognized local hosting configuration files for Vercel, Cloudflare, Railway, Render and containers. Queue on a paired agent and poll mada_job_status.|
+|`mada_cloud_config_validate`|false|false|false|Parse a local Vercel, Wrangler or Railway JSON config and report selected structure checks without returning environment values. Queue on a paired agent and poll mada_job_status.|
+|`mada_web_site_package`|false|true|false|Package approved static website assets into a new ZIP with verified SHA-256. No network access or deployment. Queue on a paired agent and poll mada_job_status.|
 |`mada_support`|true|false|false|Explain how to diagnose a disconnected agent, failed job or quota issue.|
