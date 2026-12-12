@@ -108,6 +108,15 @@ function compare(a,b){
  const x=a.split(".").map(Number),y=b.split(".").map(Number);
  for(let i=0;i<3;i++)if(x[i]!==y[i])return Math.sign(x[i]-y[i]);return 0;
 }
+// Do not propagate child output, command lines, error messages, paths or
+// environment data. A termination signal does not by itself prove a timeout.
+function releaseFailure(stage,error){
+ const signal=error?.signal,code=error?.code;
+ if(["SIGTERM","SIGKILL","SIGINT","SIGABRT"].includes(signal))return stage+": signal="+signal;
+ if(Number.isSafeInteger(code)&&code>=0&&code<=255)return stage+": exit="+code;
+ if(["EACCES","EPERM","ENOENT","ENOSPC","ENOMEM","EMFILE","ENFILE","EIO","ETIMEDOUT","ERR_CHILD_PROCESS_STDIO_MAXBUFFER"].includes(code))return stage+": code="+code;
+ return stage+": failed";
+}
 export async function installRelease({dir,base,version,action,confirmed=false,installedDir,current,home=os.homedir(),platform=process.platform,localAppData=process.env.LOCALAPPDATA,install}){
  if(!confirmed||!["apply","rollback"].includes(action))throw new RuntimeBlocked("Explicit --confirm required.");
  if(!semver(current)||!semver(version)||(action==="apply"?compare(version,current)<=0:compare(version,current)>=0))throw new RuntimeBlocked("Release direction or version invalid.");
@@ -141,11 +150,16 @@ export async function installRelease({dir,base,version,action,confirmed=false,in
      if(p.name!==NAME||p.version!==v||catalogue.version!==v||catalogue.tools?.length!==190)throw new RuntimeBlocked("Installed release verification failed.");
     };
     await verify(current);
-    try{await runner(target.file);await verify(version);}
-    catch{
-     try{await cachedRelease(dir,base,current);await runner(before.file);await verify(current);}
-     catch{throw new RuntimeBlocked("Installation and automatic restoration failed. Leave worker stopped and inspect the cached archives.");}
-     throw new RuntimeBlocked("Installation failed; previous release restored and verified.");
+    let stage="install";
+    try{await runner(target.file);stage="verify";await verify(version);}
+    catch(error){
+     const targetFailure=releaseFailure(stage,error);
+     let restoreStage="cache";
+     try{await cachedRelease(dir,base,current);restoreStage="install";await runner(before.file);restoreStage="verify";await verify(current);}
+     catch(restoreError){
+      throw new RuntimeBlocked("Installation and automatic restoration failed. Leave worker stopped and inspect the cached archives. (target "+targetFailure+"; restoration "+releaseFailure(restoreStage,restoreError)+").");
+     }
+     throw new RuntimeBlocked("Installation failed; previous release restored and verified. (target "+targetFailure+").");
     }
     return {installed:version,previous:current,action,restartRequired:true};
    }finally{await lease.release();}

@@ -59,6 +59,39 @@ test("confirmed update and rollback, restoration and worker exclusion",async t=>
  await assert.rejects(installRelease({...options,install:async file=>{if(path.basename(file).includes("0.1.3"))throw Error("fixture failed");await set("0.1.2");}}),/restored and verified/);
  assert.equal(JSON.parse(await fs.readFile(path.join(installedDir,"package.json"),"utf8")).version,"0.1.2");
  assert.equal(installs.length,2);
+ // Keep subprocess error metadata useful without disclosing arbitrary output.
+ const privateText="synthetic-private-value-must-not-leak";
+ const childError=Object.assign(new Error(privateText),{code:"UNTRUSTED_"+privateText,signal:"SIGTERM",stderr:privateText,stdout:privateText,cmd:privateText});
+ await assert.rejects(installRelease({...options,install:async file=>{
+  if(path.basename(file).includes("0.1.3"))throw childError;
+  await set("0.1.2");
+ }}),error=>{
+  assert.match(error.message,/previous release restored and verified/);
+  assert.match(error.message,/target install: signal=SIGTERM/);
+  assert.ok(!error.message.includes(privateText));return true;
+ });
+ await assert.rejects(installRelease({...options,install:async file=>{
+  if(path.basename(file).includes("0.1.3"))throw Object.assign(new Error(privateText),{code:1,stderr:privateText});
+  throw Object.assign(new Error(privateText),{code:"ENOSPC",cmd:privateText});
+ }}),error=>{
+  assert.match(error.message,/automatic restoration failed/);
+  assert.match(error.message,/target install: exit=1; restoration install: code=ENOSPC/);
+  assert.ok(!error.message.includes(privateText));return true;
+ });
+ await assert.rejects(installRelease({...options,install:async file=>{
+  await set("0.1.2");
+ }}),error=>{
+  assert.match(error.message,/previous release restored and verified/);
+  assert.match(error.message,/target verify: failed/);return true;
+ });
+ await assert.rejects(installRelease({...options,install:async file=>{
+  if(path.basename(file).includes("0.1.3"))throw Object.assign(new Error(privateText),{code:"UNTRUSTED_"+privateText,signal:"UNTRUSTED_"+privateText});
+  await set("0.1.2");
+ }}),error=>{
+  assert.match(error.message,/target install: failed/);
+  assert.ok(!error.message.includes(privateText));return true;
+ });
+ assert.equal(JSON.parse(await fs.readFile(path.join(installedDir,"package.json"),"utf8")).version,"0.1.2");
 });
 
 test("legacy Android migration uses separate helper, verified cache, and unchanged pairing",async t=>{
