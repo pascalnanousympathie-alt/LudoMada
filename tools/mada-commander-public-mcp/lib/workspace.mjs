@@ -12,6 +12,7 @@ import {
 import { redactSensitive } from "./security.mjs";
 import { validateExtra } from "./catalog.mjs";
 import { terminal } from "./terminal.mjs";
+import { projectAnalyze, sourceScan, binaryChecksum, toolchainCapabilities } from "./developer-tools.mjs";
 
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const searches = new Map(),
@@ -182,6 +183,11 @@ export async function runExtra(project, { op, args: a }) {
   const owner = JSON.stringify([project.agentId, project.projectId, await fs.realpath(project.path)]);
   const f = a.relativeFile;
   switch (op) {
+    case "project_analyze": return projectAnalyze(project, a.directory);
+    case "code_index":
+    case "find_references": return sourceScan(project, op, a);
+    case "binary_checksum": return binaryChecksum(project, a.relativeFile);
+    case "toolchain_capabilities": return toolchainCapabilities();
     case "file_info": {
       const { target } = await resolveWorkspacePath(project, f, { allowRoot: true });
       const st = await fs.lstat(target);
