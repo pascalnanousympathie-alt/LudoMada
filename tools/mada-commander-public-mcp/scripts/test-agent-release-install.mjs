@@ -95,7 +95,23 @@ try{
  // CLI must refuse implicit release installation.
  await assert.rejects(()=>cli("update","apply",next.version),/--confirm/);
  checkpoint("update");
- const updated=JSON.parse((await cli("update","apply",next.version,"--confirm")).stdout);
+ let updated;
+ if(process.platform==="android"){
+  // The legacy runtime has its own 120s installer deadline. Install the
+  // verified candidate in a separate scratch prefix and exercise its explicit
+  // migration command without modifying the historical baseline runtime.
+  checkpoint("legacy_helper_install");
+  const helperPrefix=path.join(scratch,"migration-helper");
+  await run(process.execPath,[npm,"install","--global","--prefix",helperPrefix,"--offline","--ignore-scripts","--no-audit","--no-fund",nextCache.file],{cwd:home,env,timeout:offlineInstallTimeoutMs,maxBuffer:1024*1024});
+  const helperAgent=path.join(helperPrefix,"lib","node_modules","mada-commander-agent","agent.mjs");
+  const helperCli=async(...args)=>run(process.execPath,[helperAgent,...args],{cwd:home,env,timeout:cliTimeoutMs,maxBuffer:4*1024*1024});
+  assert.equal((await helperCli("version")).stdout.trim(),next.version);
+  await assert.rejects(()=>helperCli("migrate-legacy"),/--confirm/);
+  checkpoint("legacy_migrate");
+  updated=JSON.parse((await helperCli("migrate-legacy","--confirm")).stdout);
+ }else{
+  updated=JSON.parse((await cli("update","apply",next.version,"--confirm")).stdout);
+ }
  assert.equal(updated.installed,next.version);await verify(next.version);
  const plan=JSON.parse((await cli("autostart","plan")).stdout);
  const expected=win?"task":process.platform==="darwin"?"launchd":process.platform==="android"||env.PREFIX==="/data/data/com.termux/files/usr"?"termux":"systemd";
@@ -109,7 +125,7 @@ try{
  checkpoint("rollback");
  const rolled=JSON.parse((await cli("rollback",old.version,"--confirm")).stdout);
  assert.equal(rolled.installed,old.version);await verify(old.version);
- console.log("REAL_RELEASE_INSTALL_UPDATE_ROLLBACK_VERIFIED",JSON.stringify({platform:process.platform,from:old.version,to:next.version,rollback:old.version,tools:190,configurationPreserved:true,offline:true,startupPlan:expected,nativeStartupRegistered:false}));
+ console.log("REAL_RELEASE_INSTALL_UPDATE_ROLLBACK_VERIFIED",JSON.stringify({platform:process.platform,from:old.version,to:next.version,rollback:old.version,tools:190,configurationPreserved:true,offline:true,legacyMigration:process.platform==="android",startupPlan:expected,nativeStartupRegistered:false}));
 }finally{
  // Unlink the test junction/symlink explicitly before deleting the scratch tree.
  await fs.unlink(path.join(oldTree,"tools","mada-commander-public-mcp","node_modules")).catch(e=>{if(e.code!=="ENOENT")throw e;});
