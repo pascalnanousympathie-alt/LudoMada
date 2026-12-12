@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PUBLIC_TOOLS } from "../lib/tools.mjs";
+import {inspectReviewEvidence} from "../../mada-commander-publication/review-evidence.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = path.resolve(ROOT, "../..");
@@ -64,7 +65,10 @@ check("GitHub MCP template uses the hosted HTTPS endpoint and a closed nine-tool
 check("HTTP MCP request headers are limited to a validated static GitHub toolset hint", mcpIntegrations.includes("validateHttpRequestHeaders") && mcpIntegrations.includes("only support the X-MCP-Toolsets header") && mcpIntegrations.includes("headers[name.toLowerCase()] = value"));
 check("MCP integration tests cover stdio, HTTP session negotiation, allowlist denial, and config permissions", integrationTests.includes("stdio bridge") && integrationTests.includes("HTTP bridge") && integrationTests.includes("allowlist") && integrationTests.includes("world-readable config"));
 check("paired agent admits only fixed MCP bridge operation types", agent.includes('"mcp_integrations"') && agent.includes('"mcp_tools"') && agent.includes('"mcp_call"') && agent.includes("mcpIntegrationCall"));
-check("OpenAI submission rationale documents every tool and each safety annotation", PUBLIC_TOOLS.every(t => annotationNotes.includes("`" + t.name + "`")) && ["readOnlyHint", "openWorldHint", "destructiveHint"].every(label => annotationNotes.includes(label)) && annotationNotes.includes("rationale"));
+const reviewEvidence=inspectReviewEvidence(annotationNotes,manifest.extensions?.["com.openai"]?.review?.test_cases,PUBLIC_TOOLS);
+check("OpenAI draft annotation matrix has exact catalogue and hint parity, and all review cases reference known tools",reviewEvidence.issues.length===0&&["readOnlyHint","openWorldHint","destructiveHint"].every(label=>annotationNotes.includes(label))&&annotationNotes.includes("rationale"));
+if(reviewEvidence.issues.length)console.error("Review evidence issues:",JSON.stringify(reviewEvidence.issues));
+console.log("DRAFT_REVIEW_EVIDENCE",JSON.stringify({annotationRows:reviewEvidence.annotationRows,individualRationaleRows:reviewEvidence.individualRationaleRows,sharedRationaleRows:reviewEvidence.sharedRationaleRows,reviewToolReferences:reviewEvidence.reviewToolReferences}));
 check("diagnostic profile list is a closed allowlist", PUBLIC_TOOLS.find(t => t.name === "mada_run_diagnostics")?.inputSchema.properties.profile.enum.join(",") === "git_status,toolchain,inventory");
 check("diagnostic tool rejects extra input properties", PUBLIC_TOOLS.find(t => t.name === "mada_run_diagnostics")?.inputSchema.additionalProperties === false);
 check("local agent never spawns a shell", /shell:\s*false/.test(agent) && !/shell:\s*true/.test(agent));
