@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
+import {inspectReviewEvidence} from "./review-evidence.mjs";
 
 const file = path.join(path.dirname(fileURLToPath(import.meta.url)), "listing-metadata.draft.json");
 const m = JSON.parse(await fs.readFile(file, "utf8"));
@@ -8,6 +9,9 @@ const i = m.extensions?.["com.openai"]?.interface;
 const review = m.extensions?.["com.openai"]?.review;
 const publication = m.extensions?.["com.openai"]?.publication;
 const issues = [];
+const annotationMatrix=await fs.readFile(path.resolve(path.dirname(file),"../mada-commander-public-mcp/PUBLIC_TOOL_ANNOTATIONS.md"),"utf8");
+const reviewEvidence=inspectReviewEvidence(annotationMatrix,review?.test_cases);
+issues.push(...reviewEvidence.issues);
 const packaged = JSON.parse(await fs.readFile(path.join(path.dirname(file), "draft-package", "plugin.json"), "utf8"));
 if (JSON.stringify(packaged) !== JSON.stringify(m)) issues.push("draft package metadata differs from listing metadata");
 const manifest=JSON.parse(await fs.readFile(path.join(path.dirname(file),"draft-package","mcp.json"),"utf8"));
@@ -51,6 +55,7 @@ const result = {
   positiveCases:(review?.test_cases?.positive || []).length,
   negativeCases:(review?.test_cases?.negative || []).length,
   structuralIssues:issues,
+  annotationCoverage:{rows:reviewEvidence.annotationRows,individualRationaleRows:reviewEvidence.individualRationaleRows,sharedRationaleRows:reviewEvidence.sharedRationaleRows,reviewToolReferences:reviewEvidence.reviewToolReferences},
   publicationBlockers:[...new Set(pending.concat([
     "the canonical 190-tool name and annotation-hint parity observation passed on 2026-12-12; full current review scan and exact release parity remain required",
     "canonical health was ready and v0.1.1 was live on 2026-12-12; later agent/server changes require authorized rollout and fresh smoke checks; the auto deployment remains fail-closed",
@@ -58,7 +63,8 @@ const result = {
     "per-user OAuth and workspace isolation have not been end-to-end tested with real accounts",
     "the portal-issued challenge token and OpenAI domain verification are not configured or verified",
     "the production tool scan is not complete",
-    "per-tool, per-hint annotation justifications are documented but still must be entered and verified in the OpenAI submission portal",
+    ...(reviewEvidence.sharedRationaleRows? [reviewEvidence.sharedRationaleRows+" tools have shared rather than individual per-hint rationales; review and complete the three separate explanations for each before submission"]:[]),
+    "each advertised hint needs human behavior/risk review and portal verification; structural parity is not proof of an appropriate annotation",
     "review video and positive/negative cases have not been run against a public test instance",
     "publisher identity has not been verified in OpenAI Platform"
   ]))]
