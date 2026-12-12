@@ -41,6 +41,9 @@ function loc(name,span){
 function select(items,mapper=x=>x){const result=[];for(const item of items||[]){const value=mapper(item);if(value)result.push(value);if(result.length>=limit)break;}return {items:result,truncated:(items||[]).length>result.length};}
 function position(){const sf=source(),starts=sf.getLineStarts();if(args.line>starts.length)throw Error("Line outside source");const start=starts[args.line-1],end=args.line<starts.length?starts[args.line]:sf.text.length;const pos=start+args.column-1;if(pos>end||(args.line<starts.length&&pos===end))throw Error("Column outside source");return pos;}
 const diag=d=>({code:d.code,category:ts.DiagnosticCategory[d.category],message:safe(ts.flattenDiagnosticMessageText(d.messageText,"\n"),700),location:d.file&&d.start!==undefined?loc(d.file.fileName,{start:d.start,length:d.length||0}):null});
+// Parse diagnostics can be read directly from the AST; creating a full
+// TypeScript program just to validate syntax loads large standard libraries.
+const astDiag=(sf,d)=>({code:d.code,category:ts.DiagnosticCategory[d.category],message:safe(ts.flattenDiagnosticMessageText(d.messageText,"\n"),700),location:d.start===undefined?null:{relativeFile:args.relativeFile,...coords(sf,d.start),end:coords(sf,d.start+(d.length||0)),start:d.start,length:d.length||0}});
 function diagnostics(){return [...ls.getSyntacticDiagnostics(file),...ls.getSemanticDiagnostics(file),...ls.getSuggestionDiagnostics(file)];}
 function walk(root,visit){const stack=[root];while(stack.length){const n=stack.pop();visit(n);ts.forEachChild(n,c=>{stack.push(c);});}}
 function imports(sf){
@@ -65,9 +68,11 @@ function callItem(item){if(!item)return null;const l=loc(item.file,item.selectio
 function branch(n){return ts.isIfStatement(n)||ts.isForStatement(n)||ts.isForInStatement(n)||ts.isForOfStatement(n)||ts.isWhileStatement(n)||ts.isDoStatement(n)||ts.isCaseClause(n)||ts.isCatchClause(n)||ts.isConditionalExpression(n)||(ts.isBinaryExpression(n)&&[ts.SyntaxKind.AmpersandAmpersandToken,ts.SyntaxKind.BarBarToken,ts.SyntaxKind.QuestionQuestionToken].includes(n.operatorToken.kind));}
 function countBranches(n){let count=0;const pending=[n];while(pending.length){const x=pending.pop();if(x!==n&&ts.isFunctionLike(x))continue;if(branch(x))count++;ts.forEachChild(x,c=>{pending.push(c);});}return count;}
 function execute(){
- const sf=op==="code_imports"?ts.createSourceFile(file,memory.get(file),options.target,true):source();
+ // These operations are fully syntax-based: do not construct a type program.
+ const syntaxOnly=op==="code_imports"||op==="code_parse"||op==="code_complexity";
+ const sf=syntaxOnly?ts.createSourceFile(file,memory.get(file),options.target,true):source();
  switch(op){
- case "code_parse":{let nodes=0;const counts=new Map();walk(sf,n=>{nodes++;const k=ts.SyntaxKind[n.kind];counts.set(k,(counts.get(k)||0)+1);});return {nodes,statements:sf.statements.length,nodeKinds:[...counts].sort((a,b)=>b[1]-a[1]).slice(0,30).map(([kind,count])=>({kind,count})),syntax:ls.getSyntacticDiagnostics(file).slice(0,20).map(diag)};}
+ case "code_parse":{let nodes=0;const counts=new Map();walk(sf,n=>{nodes++;const k=ts.SyntaxKind[n.kind];counts.set(k,(counts.get(k)||0)+1);});return {nodes,statements:sf.statements.length,nodeKinds:[...counts].sort((a,b)=>b[1]-a[1]).slice(0,30).map(([kind,count])=>({kind,count})),syntax:(sf.parseDiagnostics||[]).slice(0,20).map(d=>astDiag(sf,d))};}
  case "code_outline":{const tree=ls.getNavigationTree(file),rows=[];const pending=(tree.childItems||[]).map(x=>[x,0]).reverse();while(pending.length&&rows.length<limit){const [n,depth]=pending.pop(),l=loc(file,n.nameSpan||n.spans?.[0]);if(l)rows.push({...l,name:safe(n.text,160),kind:safe(n.kind,40),depth});for(const child of [...(n.childItems||[])].reverse())pending.push([child,depth+1]);}return {items:rows,truncated:pending.length>0};}
  case "code_imports":return select(imports(sf));
  case "go_to_definition":return locationItems(ls.getDefinitionAtPosition(file,position()));
