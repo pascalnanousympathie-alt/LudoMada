@@ -88,11 +88,12 @@ await check("MCP initialize succeeds", async () => {
   const body = await response.json();
   assert.equal(body.result?.serverInfo?.name, "mada-commander-public");
 });
-await check("MCP lists all eighteen scoped tools with output schemas", async () => {
+await check("MCP lists all 44 scoped tools with output schemas", async () => {
   const response = await rpc({jsonrpc:"2.0",id:2,method:"tools/list",params:{}});
   assert.equal(response.status, 200);
   const body = await response.json();
-  const want = ["mada_agent_status","mada_list_projects","mada_run_diagnostics","mada_job_status","mada_connection_help","mada_workspace_list","mada_workspace_read","mada_workspace_write","mada_run_task","mada_run_command","mada_run_shell","mada_opera_status","mada_opera_tabs","mada_opera_navigate","mada_opera_action","mada_mcp_integrations","mada_mcp_tools","mada_mcp_call"];
+  const want = ["mada_agent_status","mada_list_projects","mada_run_diagnostics","mada_job_status","mada_connection_help","mada_workspace_list","mada_workspace_read","mada_workspace_write","mada_run_task","mada_run_command","mada_run_shell","mada_opera_status","mada_opera_tabs","mada_opera_navigate","mada_opera_action","mada_mcp_integrations","mada_mcp_tools","mada_mcp_call",
+            "mada_file_info", "mada_read_many", "mada_read_chunk", "mada_write_chunk", "mada_edit_block", "mada_mkdir", "mada_move_file", "mada_copy_file", "mada_checksum", "mada_search_start", "mada_search_more", "mada_search_list", "mada_search_stop", "mada_terminal_start", "mada_terminal_input", "mada_terminal_read", "mada_terminal_close", "mada_process_list", "mada_process_status", "mada_process_stop", "mada_pdf_create", "mada_pdf_info", "mada_click", "mada_usage", "mada_history", "mada_support"];
   assert.deepEqual(body.result?.tools?.map(t=>t.name), want);
   assert.ok(body.result.tools.every(t=>t.outputSchema?.type === "object"));
   assert.ok(body.result.tools.every(t=>["readOnlyHint","openWorldHint","destructiveHint"].every(k=>typeof t.annotations?.[k] === "boolean")));

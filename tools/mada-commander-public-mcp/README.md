@@ -6,7 +6,23 @@ This is a new, least-privilege service separate from `tools/personal-mcp-command
 
 ## Public feature boundary
 
-The MCP advertises eighteen OAuth-scoped tools:
+This branch defines 44 OAuth-scoped tools. The deployed baseline has 18. Apply the updated schema to a dedicated test database, update the local agent and test the server together before rollout. Old agents cannot execute the extended jobs. The full list is in PUBLIC_TOOL_ANNOTATIONS.md.
+
+### Workspace extensions
+
+- Use mada_file_info and mada_checksum before editing. For UTF-8 text up to 1,000,000 bytes, call mada_read_chunk from offset 0 until nextOffset is null. Check redaction before editing. For mada_write_chunk send up to 5,000 UTF-16 units per chunk, starting with uploadId=new, offset=0 and expected set to the original SHA-256 or new. Reuse the returned uploadId and nextOffset with the same expected revision. Only final=true publishes the file. Keep the same agent running throughout.
+- Additional tools provide multi-file previews, unique block replacement, directory creation, copy, move, recursive literal searches with paginated snapshots, Latin text PDF creation and PDF metadata. Uploads and searches expire after ten minutes.
+- Inspect the Opera tab before and after mada_click. A scheduled click does not guarantee the page completed the action.
+- Interactive shells require MADA_ENABLE_TERMINAL=1 on the local agent. These use pipes without a PTY and run with the device user's privileges. Process controls cover managed sessions only. The existing mada_run_shell is separate and retains its existing privileges.
+
+### Plans and testing
+
+Free allows 10,000 admitted calls per account per UTC calendar month across devices. Failed operations count. Usage, history, support, connection help, job polling and stop/close calls are exempt. Pro at USD 10/month removes the monthly cap. Rate, resource and permission checks remain. History shows up to 50 recent metered calls for the month without arguments.
+
+Billing is a test-only preview. Use an isolated non-production database. Enable MADA_BILLING_SANDBOX=YES only with MADA_STRIPE_TEST_KEY and MADA_STRIPE_TEST_PRICE for a monthly USD 10 test subscription. The dashboard checks the stored checkout on return and manual refresh. Live billing, automatic renewal synchronization and self-service cancellation are outside this preview.
+
+### Original tools
+
 - `mada_agent_status`: inspect the signed-in user's own paired agents
 - `mada_list_projects`: list that account's registered project aliases and short Git summaries
 - `mada_run_diagnostics`: queue fixed Git/toolchain/inventory diagnostics
@@ -128,7 +144,7 @@ sv restart mada-commander
 tail -n 80 "$PREFIX/var/log/sv/mada-commander/current"
 ```
 
-A current heartbeat is considered connected for 90 seconds. Server-side runtime monitoring runs every 15 minutes and checks both production aliases for health, MCP initialization, the expected 18-tool catalog, and that the Google OAuth configuration/database path fails closed for a deliberately invalid authorization transaction. The canary does not create persistent OAuth state rows and does not pretend to complete an actual user consent or token exchange; those require a dedicated end-to-end test account/approval path.
+A current heartbeat is considered connected for 90 seconds. Server-side runtime monitoring runs every 15 minutes and checks both production aliases for health, MCP initialization, the expected 44-tool catalog after rollout, and that the Google OAuth configuration/database path fails closed for a deliberately invalid authorization transaction. The canary does not create persistent OAuth state rows and does not pretend to complete an actual user consent or token exchange; those require a dedicated end-to-end test account/approval path.
 
 OAuth server failures now include a generated `x-request-id` and a redacted route-stage event. Use that ID to correlate a failure in Vercel logs. Never add OAuth codes, tokens, cookies, client secrets, or full callback URLs to logs or issue reports.
 

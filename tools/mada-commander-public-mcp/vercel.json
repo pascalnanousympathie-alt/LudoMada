@@ -8,6 +8,7 @@
     }
   },
   "rewrites": [
+    { "source": "/api/plan", "destination": "/api/router?route=plan" },
     {
       "source": "/.well-known/openai-apps-challenge",
       "destination": "/api/router?route=domain-challenge"

@@ -80,7 +80,7 @@ const REDACTION_LIMIT_MARKER = Object.freeze({
   note: "External MCP result exceeded the redaction safety limits."
 });
 
-export function redactSensitive(value) {
+export function redactSensitive(value, limit = 6000) {
   let text;
   try {
     text = typeof value === "string" ? value : JSON.stringify(value ?? "");
@@ -91,7 +91,7 @@ export function redactSensitive(value) {
     .replace(/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/gi, "[REDACTED_PRIVATE_KEY]")
     .replace(/\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/-]+=*/gi, match => match.split(/\s+/, 1)[0] + " [REDACTED]")
     .replace(
-      /(["']?[A-Za-z0-9_.-]*(?:authorization|access[_ -]?token|refresh[_ -]?token|client[_ -]?secret|secret|api[_ -]?key|private[_ -]?key|service[_ -]?role[_ -]?key|database[_ -]?(?:url|uri)|connection[_ -]?string|credential(?:s)?|pairing[_ -]?code|cookie|password|token|(?:^|[_-])key)[A-Za-z0-9_.-]*["']?\s*[:=]\s*)(?:"([^"\r\n]*)"|'([^'\r\n]*)'|([^\s,"'&}]+))/gi,
+      /(?<![A-Za-z0-9_.-])(["']?[A-Za-z0-9_.-]*(?:authorization|access[_ -]?token|refresh[_ -]?token|client[_ -]?secret|secret|api[_ -]?key|private[_ -]?key|service[_ -]?role[_ -]?key|database[_ -]?(?:url|uri)|connection[_ -]?string|credential(?:s)?|pairing[_ -]?code|cookie|password|token|(?:^|[_-])key)[A-Za-z0-9_.-]*["']?\s*[:=]\s*)(?:"([^"\r\n]*)"|'([^'\r\n]*)'|([^\s,"'&}]+))/gi,
       (_match, prefix, doubleQuoted, singleQuoted) => {
         if (doubleQuoted !== undefined) return prefix + '"[REDACTED]"';
         if (singleQuoted !== undefined) return prefix + "'[REDACTED]'";
@@ -103,7 +103,7 @@ export function redactSensitive(value) {
     .replace(/\b([a-z][a-z0-9+.-]*:\/\/)[^\s/@:]+:[^\s/@]+@/gi, "$1[REDACTED]@")
     .replace(/\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|sb_secret_[A-Za-z0-9_-]{16,}|npm_[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16})\b/gi, "[REDACTED_TOKEN]")
     .replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{8,}\b/g, "[REDACTED_JWT]")
-    .slice(0, 6000);
+    .slice(0, limit);
 }
 
 export function redactSensitiveStructured(value, options = {}) {

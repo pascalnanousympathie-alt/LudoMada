@@ -134,7 +134,7 @@ CREATE INDEX IF NOT EXISTS mada_public_jobs_finished_idx ON mada_public_jobs(fin
 -- Bounded request payloads allow registered agents to perform approved workspace operations.
 ALTER TABLE public.mada_public_jobs ADD COLUMN IF NOT EXISTS request jsonb NOT NULL DEFAULT '{}'::jsonb;
 ALTER TABLE public.mada_public_jobs DROP CONSTRAINT IF EXISTS mada_public_jobs_profile_check;
-ALTER TABLE public.mada_public_jobs ADD CONSTRAINT mada_public_jobs_profile_check CHECK (profile IN ('git_status','toolchain','inventory','workspace_list','workspace_read','workspace_write','run_task','run_command','opera_status','opera_tabs','opera_navigate','opera_action','mcp_integrations','mcp_tools','mcp_call'));
+ALTER TABLE public.mada_public_jobs ADD CONSTRAINT mada_public_jobs_profile_check CHECK (profile IN ('git_status','toolchain','inventory','workspace_list','workspace_read','workspace_write','run_task','run_command','opera_status','opera_tabs','opera_navigate','opera_action','mcp_integrations','mcp_tools','mcp_call','extended'));
 
 CREATE TABLE IF NOT EXISTS mada_public_rate_limits (
   key_hash char(64) PRIMARY KEY,
@@ -173,3 +173,17 @@ BEGIN
   END IF;
 END
 $rls_acl$;
+
+CREATE TABLE IF NOT EXISTS mada_monthly_usage (
+  user_id text NOT NULL REFERENCES mada_public_users(id) ON DELETE CASCADE,
+  period date NOT NULL,
+  calls bigint NOT NULL DEFAULT 0 CHECK (calls >= 0),
+  recent jsonb NOT NULL DEFAULT '[]'::jsonb,
+  PRIMARY KEY(user_id,period)
+);
+CREATE TABLE IF NOT EXISTS mada_subscriptions (
+  user_id text PRIMARY KEY REFERENCES mada_public_users(id) ON DELETE CASCADE,
+  checkout_id text UNIQUE,
+  pro_until timestamptz,
+  checked_at timestamptz
+);

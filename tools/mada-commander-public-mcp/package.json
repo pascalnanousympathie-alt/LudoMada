@@ -18,6 +18,10 @@
     "smoke:production": "node scripts/smoke-production.mjs"
   },
   "dependencies": {
+    "pdf-lib": "1.17.1",
     "pg": "^8.16.3"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3"
   }
 }

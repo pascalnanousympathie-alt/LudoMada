@@ -37,3 +37,36 @@ Before submission, compare this matrix against the current tool scan. If any too
 | `mada_mcp_integrations` | `false`: it queues a local inventory job and therefore creates job state, while the local operation only reports configuration metadata. | `false`: it reads only the signed-in user's own paired agent's local MCP registry; no endpoint or command is accepted from the caller. | `false`: it does not execute an external MCP tool or change the registry. |
 | `mada_mcp_tools` | `false`: it queues a tool-discovery job and creates job state, even though the discovery request does not intentionally mutate the target service. | `true`: the selected, owner-configured MCP server can be a remote HTTPS service, so discovery communicates outside the local workspace. | `false`: discovery lists only locally allowlisted tools and does not call a tool. |
 | `mada_mcp_call` | `false`: it queues and runs an external MCP call; a queue record is created and the external tool may have side effects. | `true`: a locally approved MCP tool can communicate with remote services or browser targets. The caller cannot supply a new server URL, command, or server configuration. | `true`: the owner may deliberately enable explicitly allowlisted write tools in the local config. By default, only the `readOnlyTools` list is exposed; credentials are mapped from local environment variables and never returned by the catalog. |
+
+## Extended operations
+
+Queued operations change queue state. Account summaries only read data.
+
+| Tool | readOnlyHint | destructiveHint | openWorldHint | Rationale |
+|---|---|---|---|---|
+|`mada_file_info`|false|false|false|Inspect the type, size and modification time of a workspace item. Queue on a paired agent and poll mada_job_status.|
+|`mada_read_many`|false|false|false|Read previews of up to six text files with explicit truncation flags. Queue on a paired agent and poll mada_job_status.|
+|`mada_read_chunk`|false|false|false|Read text in pages using offset zero then nextOffset until null. Offsets count UTF-16 units. Queue on a paired agent and poll mada_job_status.|
+|`mada_write_chunk`|false|true|false|Write the next UTF-8 text chunk. Use uploadId=new and offset=0 first, then returned uploadId and nextOffset. Supply the original sha256 or new for absent files. Only final=true commits. Queue on a paired agent and poll mada_job_status.|
+|`mada_edit_block`|false|true|false|Replace exactly one matching block in a text file after verifying sha256. Queue on a paired agent and poll mada_job_status.|
+|`mada_mkdir`|false|true|false|Create one project directory under an existing directory. Queue on a paired agent and poll mada_job_status.|
+|`mada_move_file`|false|true|false|Move a text file without overwriting an existing destination. Queue on a paired agent and poll mada_job_status.|
+|`mada_copy_file`|false|true|false|Copy a project text file to a new project file without overwriting. Queue on a paired agent and poll mada_job_status.|
+|`mada_checksum`|false|false|false|Compute the SHA-256 digest of a registered text file. Queue on a paired agent and poll mada_job_status.|
+|`mada_search_start`|false|false|false|Search recursively for literal text or names in a directory. Use dot for the root. Returns a bounded snapshot and a searchId. Queue on a paired agent and poll mada_job_status.|
+|`mada_search_more`|false|false|false|Read a page from a search snapshot using its nextOffset. Queue on a paired agent and poll mada_job_status.|
+|`mada_search_list`|false|false|false|List active search snapshots for the selected project. Queue on a paired agent and poll mada_job_status.|
+|`mada_search_stop`|false|true|false|Release one search snapshot and its cached results. Queue on a paired agent and poll mada_job_status.|
+|`mada_terminal_start`|false|true|true|Start an interactive shell with pipes on a locally opted-in agent. Runs with device permissions, including network and file deletion. Never send secrets. Queue on a paired agent and poll mada_job_status.|
+|`mada_terminal_input`|false|true|true|Send a line to a running shell. Can modify files and use the network as the device user. Never send secrets. Queue on a paired agent and poll mada_job_status.|
+|`mada_terminal_read`|false|false|false|Read bounded shell output using the returned cursor, starting at zero. Queue on a paired agent and poll mada_job_status.|
+|`mada_terminal_close`|false|true|false|Close stdin on a managed shell and request a graceful exit. Queue on a paired agent and poll mada_job_status.|
+|`mada_process_list`|false|false|false|List processes started by this project's managed terminal sessions. Queue on a paired agent and poll mada_job_status.|
+|`mada_process_status`|false|false|false|Inspect one managed process, exit state and output cursor. Queue on a paired agent and poll mada_job_status.|
+|`mada_process_stop`|false|true|false|Terminate one managed terminal process group, never a supplied OS PID. Queue on a paired agent and poll mada_job_status.|
+|`mada_pdf_create`|false|true|false|Write a new paginated PDF from plain Latin text in the workspace. Queue on a paired agent and poll mada_job_status.|
+|`mada_pdf_info`|false|false|false|Read page count and first page dimensions of a small project PDF. Queue on a paired agent and poll mada_job_status.|
+|`mada_click`|false|true|true|Click a visible Opera control by CSS selector through the guarded Opera action. Inspect the tab before and after. Queue on a paired agent and poll mada_job_status.|
+|`mada_usage`|true|false|false|Inspect your UTC month, plan, usage, remaining requests and renewal boundary.|
+|`mada_history`|true|false|false|List your latest admitted tool calls without arguments, file contents or output.|
+|`mada_support`|true|false|false|Explain how to diagnose a disconnected agent, failed job or quota issue.|
