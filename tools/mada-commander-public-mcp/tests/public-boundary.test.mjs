@@ -449,14 +449,35 @@ test("OAuth failures expose a request ID and safe stage diagnostics without logg
   assert.ok(source.includes("statusCode"));
 });
 
-test("Termux agent heartbeat runs independently of long jobs and retries polling with bounded backoff", async () => {
-  const source = await fs.readFile(new URL("../agent.mjs", import.meta.url), "utf8");
-  assert.ok(source.includes("async function sendHeartbeat()"));
-  assert.ok(source.includes("void sendHeartbeat().catch"));
-  assert.ok(source.includes("}, 30_000);"));
-  assert.ok(source.includes("heartbeatInFlight"));
-  assert.ok(source.includes("Math.min(15_000 * (2 ** Math.max(0, retryCount - 1)), 120_000)"));
+test("Termux agent heartbeat runs independently of even the first long job, is deduplicated, and stops on rejection", {timeout:5000}, async () => {
+  const source=await fs.readFile(new URL("../agent.mjs",import.meta.url),"utf8");
+  assert.ok(source.includes("await runAgentConnection("));
   assert.ok(source.includes("Agent token rejected or revoked"));
+  const {runAgentConnection,AgentRequestError,reconnectDelay}=await import("../lib/agent-connection.mjs");
+  let tick,cleared=false,beats=0,polls=0,enterPoll,enterBeat,releasePoll,releaseBeat;
+  const pollEntered=new Promise(r=>{enterPoll=r;});
+  const beatEntered=new Promise(r=>{enterBeat=r;});
+  const pollGate=new Promise(r=>{releasePoll=r;});
+  const beatGate=new Promise(r=>{releaseBeat=r;});
+  const execution=runAgentConnection({
+    heartbeat:async()=>{if(++beats===2){enterBeat();await beatGate;}},
+    poll:async()=>{polls++;enterPoll();await pollGate;throw new AgentRequestError("fixture revoked",401);},
+    log(){},warn(){},sleep:async()=>assert.fail("revoked worker must stop"),
+    startInterval(fn,ms){assert.equal(ms,30000);tick=fn;return "fixture-timer";},
+    stopInterval(timer){assert.equal(timer,"fixture-timer");cleared=true;}
+  }).then(()=>({ok:true}),error=>({error}));
+  try {
+    await pollEntered;
+    assert.equal(beats,1);
+    tick();
+    await beatEntered;
+    tick(); // A second timer tick cannot overlap an in-flight heartbeat.
+    assert.equal(beats,2);assert.equal(polls,1);
+    assert.ok(reconnectDelay(100,new AgentRequestError("offline"),()=>1)<=60000);
+  } finally { releaseBeat();releasePoll(); }
+  const result=await execution;
+  assert.match(result.error.message,/revoked/);
+  assert.equal(cleared,true);assert.equal(polls,1);
 });
 
 test("Termux service installer is explicit, idempotent and prepares optional boot recovery", async () => {

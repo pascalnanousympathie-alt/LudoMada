@@ -29,7 +29,7 @@ export async function runAgentConnection({
   // --once is deliberately bounded. Failures are nonzero exit status,
   // not an apparently successful execution or an unbounded background retry.
   if(once){await heartbeat();await poll();log("Connected; one polling cycle confirmed.");return;}
-  let connected=false,failures=0,lastHeartbeat=-Infinity;
+  let connected=false,heartbeatHealthy=false,failures=0,lastHeartbeat=-Infinity;
   let pendingHeartbeat=null,backgroundError=null,sleepController=null,stopping=false;
   function sendHeartbeat(){
     if(!pendingHeartbeat){
@@ -49,10 +49,10 @@ export async function runAgentConnection({
   // An independent heartbeat keeps long-running jobs visible, but does not
   // create a second network retry loop while the service is unreachable.
   const timer=startInterval(()=>{
-    if(stopping||!connected||pendingHeartbeat||backgroundError)return;
+    if(stopping||!heartbeatHealthy||pendingHeartbeat||backgroundError)return;
     void sendHeartbeat().catch(error=>{
-      if(stopping||(!connected&&retryable(error)))return;
-      backgroundError=error;connected=false;
+      if(stopping||(!heartbeatHealthy&&retryable(error)))return;
+      backgroundError=error;heartbeatHealthy=false;connected=false;
       sleepController?.abort();
     });
   },30000);
@@ -60,7 +60,7 @@ export async function runAgentConnection({
     for(;;){
       try{
         if(backgroundError)throw takeBackgroundError();
-        if(!connected||now()-lastHeartbeat>=30000)await sendHeartbeat();
+        if(!connected||now()-lastHeartbeat>=30000){await sendHeartbeat();heartbeatHealthy=true;}
         if(backgroundError)throw takeBackgroundError();
         await poll();
         if(backgroundError)throw takeBackgroundError();
@@ -76,7 +76,7 @@ export async function runAgentConnection({
         // simultaneous transport failure.
         const issue=!retryable(error)?error:concurrent||error;
         if(!retryable(issue))throw issue;
-        connected=false;failures=Math.min(failures+1,6);
+        connected=false;heartbeatHealthy=false;failures=Math.min(failures+1,6);
         const ms=reconnectDelay(failures,issue,random);
         warn("Connection interrupted. Retrying automatically in "+Math.ceil(ms/1000)+"s. "+issue.message);
         await wait(ms);
