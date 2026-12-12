@@ -96,7 +96,12 @@ export async function workspaceRead(project, relativeFile) {
   const raw = await fs.readFile(target);
   if (raw.includes(0)) throw new Error("Binary files cannot be read through this tool.");
   const full = raw.toString("utf8");
-  return { relativeFile: parts.join("/"), content: redactSensitive(full.slice(0,40000)), bytes: raw.length, truncated: full.length > 40000 };
+  // Redact the entire bounded file before producing a preview. Downstream
+  // structured sanitization also limits individual strings to 6,000 units.
+  const safe = redactSensitive(full, 2_000_000);
+  let end = Math.min(6000, safe.length);
+  if (end < safe.length && /[\uD800-\uDBFF]/.test(safe[end - 1])) --end;
+  return { relativeFile: parts.join("/"), content: safe.slice(0,end), bytes: raw.length, truncated: safe.length > end };
 }
 
 export async function workspaceWrite(project, relativeFile, content) {
