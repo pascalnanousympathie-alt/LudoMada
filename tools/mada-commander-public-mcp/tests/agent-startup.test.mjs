@@ -22,8 +22,18 @@ test("all four startup definitions are explicit user-level supervisor launchers"
 test("startup manager refuses implicit activation and foreign definitions; verifies registration before reporting success",async t=>{
  const root=await fs.mkdtemp(path.join(os.tmpdir(),"mada-startup-"));t.after(()=>fs.rm(root,{recursive:true,force:true}));
  const stateDir=path.join(root,"state");let enabled=false,calls=[];
- const command=async(program,args)=>{calls.push([program,...args]);if(args.includes("enable"))enabled=true;if(args.includes("disable"))enabled=false;return {ok:args.includes("is-enabled")?enabled:true,stdout:enabled?"enabled\n":""};};
- const opts={platform:"linux",home:root,node:process.execPath,script:path.join(root,"agent.mjs"),stateDir,uid:1000,prefix:"",command};
+ const win=process.platform==="win32",sid="S-1-5-21-1-2-3-1001";
+ const opts={platform:win?"win32":"linux",home:root,node:process.execPath,script:path.join(root,"agent.mjs"),stateDir,uid:1000,prefix:"",sid};
+ const spec=startupSpec(opts);
+ const command=async(program,args)=>{
+  calls.push([program,...args]);
+  if(program==="whoami.exe")return {ok:true,stdout:'"fixture","'+sid+'"\n'};
+  if(args.includes("/Query"))return {ok:enabled,stdout:enabled?spec.body:""};
+  if(args.includes("enable")||args.includes("/Create"))enabled=true;
+  if(args.includes("disable")||args.includes("/Delete"))enabled=false;
+  return {ok:args.includes("is-enabled")?enabled:true,stdout:enabled?"enabled\n":""};
+ };
+ opts.command=command;
  await assert.rejects(()=>manageStartup({...opts,action:"enable"}),/--confirm/);
  assert.equal(calls.length,0);
  const info=await manageStartup({...opts,action:"enable",confirm:true});assert.equal(info.registered,true);
