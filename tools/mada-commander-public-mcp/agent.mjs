@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import { runExtra } from "./lib/workspace.mjs";
-import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
@@ -9,7 +8,8 @@ import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
 import { agentDoctor, readToolCatalogue } from "./lib/agent-doctor.mjs";
-import { AgentRequestError, retryAfter, runAgentConnection } from "./lib/agent-connection.mjs";
+import { AgentRequestError, retryAfter, retryable, runAgentConnection } from "./lib/agent-connection.mjs";
+import {RuntimeBlocked,privateDirectory,readPrivate,writePrivate,acquireLock,readLock,requestStop,stopRequested,runtimeInfo,createRuntime,jobJournal,resources,supervise} from "./lib/agent-runtime.mjs";
 import { workspaceList, workspaceRead, workspaceWrite, runApprovedTask, runCommand, runShellCommand, operaStatus, operaTabs, operaNavigate, operaAction, mcpIntegrationCatalog, mcpIntegrationTools, mcpIntegrationCall } from "./lib/agent-operations.mjs";
 
 const HOME = os.homedir();
@@ -28,7 +28,9 @@ function usage() {
     "  mada-commander doctor | tools [tool-name]\n" +
     "  mada-commander project-add <id> <label> <absolute-project-path>\n" +
     "  mada-commander project-list\n" +
-    "  mada-commander run [--once]  (auto-reconnect while running)\n" +
+    "  mada-commander connect | run [--once] | supervise\n" +
+    "  mada-commander disconnect | restart | connection-status | logs | version | resources\n" +
+    "  mada-commander recover <job-id> --confirm-unknown\n" +
     "  mada-commander status\n" +
     "  mada-commander integration-init | integration-list | integration-tools <server-id>\n\n" +
     "Mada Commander provides both an approved direct-argv executable tool and a full-shell tool for explicit pipes/chaining. Full-shell commands run with the paired local agent user's OS permissions and can modify/delete files or access the network; the workspace is only the starting directory, not a sandbox. Never send secrets in commands and use only with a device and projects you own or are authorized to administer."
@@ -36,23 +38,27 @@ function usage() {
 }
 
 async function readConfig() {
-  try { return JSON.parse(await fs.readFile(CONFIG_FILE, "utf8")); }
-  catch { throw new Error("Agent is not paired. Run the pair command first."); }
+  await privateDirectory(STATE_DIR);
+  const config=await readPrivate(CONFIG_FILE);
+  if(!config)throw Error("Agent is not paired. Run the pair command first.");
+  if(typeof config.agentToken!=="string"||config.agentToken.length<12||config.agentToken.length>4096||typeof config.agentId!=="string"||!/^[0-9a-f-]{36}$/i.test(config.agentId)||
+    validateBase(config.serverBaseUrl)!==config.serverBaseUrl||!Array.isArray(config.projects)||config.projects.length>40)throw new RuntimeBlocked("Invalid local pairing configuration.");
+  for(const p of config.projects){
+    if(!p||typeof p!=="object"||typeof p.path!=="string"||!path.isAbsolute(p.path))throw new RuntimeBlocked("Invalid local project configuration.");
+    validateProjectId(p.projectId);validateLabel(p.label);
+  }
+  return config;
 }
 
 async function writeConfig(config) {
-  await fs.mkdir(STATE_DIR, { recursive: true, mode: 0o700 });
-  await fs.chmod(STATE_DIR, 0o700);
-  const tmp = CONFIG_FILE + ".tmp-" + crypto.randomBytes(6).toString("hex");
-  await fs.writeFile(tmp, JSON.stringify(config, null, 2) + "\n", { mode: 0o600 });
-  await fs.rename(tmp, CONFIG_FILE);
-  await fs.chmod(CONFIG_FILE, 0o600);
+  await privateDirectory(STATE_DIR);
+  await writePrivate(CONFIG_FILE,config);
 }
 
 function validateBase(input) {
   const u = new URL(input);
   if (u.pathname !== "/" || u.search || u.hash || u.username || u.password) throw new Error("Server URL must be an origin without path/query.");
-  if (u.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(u.hostname)) throw new Error("The public service must use HTTPS.");
+  if (u.protocol !== "https:" && !(u.protocol==="http:"&&["localhost", "127.0.0.1"].includes(u.hostname))) throw new Error("The public service must use HTTPS.");
   return u.origin;
 }
 
@@ -78,8 +84,15 @@ async function api(base, route, token, payload) {
     throw new AgentRequestError(message,response.status,retryAfter(response.headers.get("retry-after")));
   }
   let body;
-  try{body=await response.json();}
-  catch{throw new AgentRequestError("Incomplete or invalid service response.");}
+  try{
+    const chunks=[];let size=0;
+    for await(const chunk of response.body||[]){
+      size+=chunk.byteLength;
+      if(size>1024*1024)throw Error("oversized response");
+      chunks.push(chunk);
+    }
+    body=JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  }catch{throw new AgentRequestError("Incomplete or invalid service response.");}
   if(!body||typeof body!=="object"||Array.isArray(body))throw new AgentRequestError("Invalid service response.");
   return body;
 }
@@ -183,11 +196,14 @@ async function heartbeat(config) {
   await api(config.serverBaseUrl, "/api/agent/heartbeat", config.agentToken, { projects });
 }
 
-async function claimAndExecute(config) {
-  const answer = await api(config.serverBaseUrl, "/api/agent/poll", config.agentToken, {});
+async function claimAndExecute(config,journal) {
+  const answer = await api(config.serverBaseUrl, "/api/agent/poll", config.agentToken, {recoveryProtocol:1});
+  if(answer.recoveryRequired===true)throw new RuntimeBlocked("Unresolved server job: "+String(answer.jobId||"").replace(/[^a-f0-9-]/gi,"").slice(0,36)+". Inspect before using recover.");
   if (!Object.hasOwn(answer,"job")) throw new AgentRequestError("Invalid polling response.");
   if (answer.job===null) return null;
   const job = answer.job;
+  if(!job||typeof job!=="object")throw new RuntimeBlocked("Invalid job response.");
+  await journal.start(job.jobId);
   // Resolve project aliases locally. The public server cannot pass arbitrary paths or commands.
   const project = (config.projects || []).find(p => p.projectId === job.projectId);
   let status = "failed", result = null;
@@ -217,6 +233,7 @@ async function claimAndExecute(config) {
       status = "failed";
     }
   }
+  await journal.finish(job.jobId);
   return {jobId:job.jobId,status,result};
 }
 
@@ -227,6 +244,7 @@ async function pair(baseArg, code, nameArg) {
   const paired = await fs.lstat(CONFIG_FILE).catch(error => error.code === "ENOENT" ? null : Promise.reject(error));
   if (paired) throw Error("An agent configuration already exists. Revoke the old agent and archive its local configuration yourself before pairing a new account.");
   const pairResponse = await api(base, "/api/agent/enroll", null, { pairCode: code, name: String(nameArg || "Mada Commander agent").slice(0, 80) });
+  if(typeof pairResponse.agentId!=="string"||!/^[0-9a-f-]{36}$/i.test(pairResponse.agentId)||typeof pairResponse.agentToken!=="string"||pairResponse.agentToken.length<12||pairResponse.agentToken.length>4096)throw new RuntimeBlocked("Invalid enrollment response.");
   const config = {
     serverBaseUrl: base,
     agentId: pairResponse.agentId,
@@ -268,10 +286,11 @@ async function main() {
   if (!command || command === "help" || command === "--help") return usage();
   if (command === "pair") {
     const base = validateBase(args[0]);
-    return pair(base, args[1] || await promptPairCode(), args[2]);
+    const code=args[1]||await promptPairCode(),lock=await acquireLock(STATE_DIR,"config");
+    try{return await pair(base,code,args[2]);}finally{await lock.release();}
   }
   if (command === "doctor") {
-    console.log(JSON.stringify(await agentDoctor(), null, 2));
+    console.log(JSON.stringify({...await agentDoctor(),runtime:await runtimeInfo(STATE_DIR),resources:await resources(STATE_DIR)}, null, 2));
     return;
   }
   if (command === "tools") {
@@ -285,7 +304,10 @@ async function main() {
     }
     return;
   }
-  if (command === "project-add") return addProject(args[0], args[1], args.slice(2).join(" "));
+  if (command === "project-add"){
+    const lock=await acquireLock(STATE_DIR,"config");
+    try{return await addProject(args[0],args[1],args.slice(2).join(" "));}finally{await lock.release();}
+  }
   if (command === "integration-init") return initMcpIntegrationConfig();
   if (command === "integration-list") {
     console.log(JSON.stringify(await mcpIntegrationCatalog(), null, 2));
@@ -301,40 +323,104 @@ async function main() {
     console.log(JSON.stringify((config.projects || []).map(p => ({ projectId: p.projectId, label: p.label, configured: Boolean(p.path) })), null, 2));
     return;
   }
+  if(command==="version"){console.log((await readToolCatalogue()).version);return;}
+  if(["connection-status","logs","resources"].includes(command)){
+    await privateDirectory(STATE_DIR);
+    console.log(JSON.stringify(command==="resources"?await resources(STATE_DIR):await runtimeInfo(STATE_DIR),null,2));return;
+  }
+  if(command==="disconnect"||command==="restart"){
+    const supervisor=await requestStop(STATE_DIR,"supervisor"),worker=await requestStop(STATE_DIR);
+    console.log(supervisor||worker?"Graceful stop requested; the active job is not killed.":"No active local worker.");
+    if(command==="disconnect")return;
+    for(let n=0;n<30;n++){
+      if(!(await readLock(STATE_DIR))?.alive&&!(await readLock(STATE_DIR,"supervisor"))?.alive)break;
+      await new Promise(r=>setTimeout(r,1000));
+    }
+    if((await readLock(STATE_DIR))?.alive||(await readLock(STATE_DIR,"supervisor"))?.alive)throw new RuntimeBlocked("Worker still finishing a job; restart not forced.");
+    await readConfig();process.exitCode=await supervise(STATE_DIR,fileURLToPath(import.meta.url));return;
+  }
+  if(command==="connect"||command==="supervise"){
+    if(args.length)throw Error("Unsupported supervisor option.");
+    await readConfig();process.exitCode=await supervise(STATE_DIR,fileURLToPath(import.meta.url));return;
+  }
+  if(command==="recover"){
+    if(args.length!==2||args[1]!=="--confirm-unknown"||!/^[0-9a-f-]{36}$/i.test(args[0]))throw Error("Inspect the job and local effects first; use recover <job-id> --confirm-unknown.");
+    const config=await readConfig(),lease=await acquireLock(STATE_DIR);
+    try{
+      if((await readLock(STATE_DIR,"supervisor"))?.alive)throw new RuntimeBlocked("Stop the supervisor before resolving an uncertain job.");
+      const journal=jobJournal(STATE_DIR,config),existing=await journal.read();
+      if(existing&&existing.jobId!==args[0])throw new RuntimeBlocked("Resolve the journaled job first.");
+      const ack=await api(config.serverBaseUrl,"/api/agent/complete",config.agentToken,{jobId:args[0],status:"failed",recovery:true});
+      if(ack.ok!==true)throw new RuntimeBlocked("Recovery was not acknowledged.");
+      if(existing)await journal.clear(args[0]);
+      console.log("Recovery acknowledged. Existing completed results are unchanged. No local operation was replayed.");
+    }finally{await lease.release();}
+    return;
+  }
   if (command === "status") {
     const config = await readConfig();
     const r = await api(config.serverBaseUrl, "/api/agent/heartbeat", config.agentToken, {
       projects: await Promise.all((config.projects || []).map(collectProjectSummary))
     });
-    console.log(JSON.stringify({ paired: true, agentId: config.agentId, server: config.serverBaseUrl, registeredProjects: r.registeredProjects }, null, 2));
+    console.log(JSON.stringify({ paired: true, agentId: config.agentId, server: config.serverBaseUrl, registeredProjects: r.registeredProjects, runtime:await runtimeInfo(STATE_DIR) }, null, 2));
     return;
   }
   if (command === "run") {
-    const config=await readConfig();
-    const once=args.includes("--once");
-    let pending=null;
-    console.log("Mada Commander agent started. Automatic reconnect is enabled while this process runs.");
-    await runAgentConnection({
-      once,
-      heartbeat:()=>heartbeat(config),
-      poll:async()=>{
-        // Keep a single completed result in memory across network retries.
-        // Never rerun a local operation merely because its upload failed.
-        if(!pending)pending=await claimAndExecute(config);
-        if(!pending)return;
-        let ack;
-        try{
-          ack=await api(config.serverBaseUrl,"/api/agent/complete",config.agentToken,pending);
-        }catch(error){
-          if(error instanceof AgentRequestError && [404,409].includes(error.status))
-            throw new AgentRequestError("Job result acknowledgement is uncertain. Check the server job status; the local operation will not be replayed.",error.status);
-          throw error;
+    const config=await readConfig(),once=args.includes("--once");
+    if(args.some(x=>x!=="--once"))throw Error("Unsupported connection option.");
+    const lease=await acquireLock(STATE_DIR),journal=jobJournal(STATE_DIR,config);
+    const stop=new AbortController();
+    const requestShutdown=()=>stop.abort();
+    let timer,rt,pending=null,terminalState="offline";
+    process.on("SIGINT",requestShutdown);process.on("SIGTERM",requestShutdown);
+    try{
+      rt=await createRuntime(STATE_DIR,lease.owner);
+      await rt.set("starting");
+      timer=setInterval(()=>{void stopRequested(STATE_DIR,"worker",lease.owner).then(v=>{if(v)stop.abort();}).catch(()=>stop.abort());},1000);
+      console.log("Mada Commander agent started. Automatic reconnect is enabled while this process runs.");
+      await runAgentConnection({
+        once,signal:stop.signal,onState:s=>rt.set(s),
+        heartbeat:async()=>{
+          const fresh=await readConfig();
+          if(fresh.agentId!==config.agentId||fresh.agentToken!==config.agentToken||fresh.serverBaseUrl!==config.serverBaseUrl)
+            throw new RuntimeBlocked("Local pairing changed. Stop and inspect configuration.");
+          config.projects=fresh.projects;
+          await heartbeat(config);
+        },
+        poll:async()=>{
+          if(!pending){
+            const old=await journal.read();
+            if(old){
+              const probe=await api(config.serverBaseUrl,"/api/agent/complete",config.agentToken,{jobId:old.jobId,status:"failed",recoveryProbe:true});
+              if(probe.alreadySettled===true){await journal.clear(old.jobId);return;}
+              if(probe.status!=="running"||old.phase==="started")throw new RuntimeBlocked("Interrupted job "+old.jobId+" requires inspection; use recover only after checking its effects.");
+              const ack=await api(config.serverBaseUrl,"/api/agent/complete",config.agentToken,{jobId:old.jobId,status:"failed",recovery:true});
+              if(ack.ok!==true)throw new RuntimeBlocked("Interrupted job recovery not acknowledged.");
+              await journal.clear(old.jobId);
+              console.log("Interrupted job reconciled without replay: "+old.jobId);return;
+            }
+            if(stop.signal.aborted)return;
+            if(!(await resources(STATE_DIR)).canClaim){await rt.set("resource_wait");return;}
+            await rt.set("connected");
+            pending=await claimAndExecute(config,journal);
+          }
+          if(!pending)return;
+          const ack=await api(config.serverBaseUrl,"/api/agent/complete",config.agentToken,pending);
+          if(ack.ok!==true)throw new AgentRequestError("Job result acknowledgement incomplete.");
+          await journal.clear(pending.jobId);
+          console.log("Finished approved diagnostic job "+pending.jobId+" ("+pending.status+").");
+          pending=null;
         }
-        if(ack.ok!==true)throw new AgentRequestError("Job result acknowledgement incomplete.");
-        console.log("Finished approved diagnostic job "+pending.jobId+" ("+pending.status+").");
-        pending=null;
-      }
-    });
+      });
+      if(stop.signal.aborted){await rt.set("stopping");console.log("Local agent stopped; any uncertain job is preserved for recovery.");}
+    }catch(error){
+      terminalState=error instanceof AgentRequestError&&[401,403].includes(error.status)?"revoked":error instanceof RuntimeBlocked||error instanceof AgentRequestError&&!retryable(error)?"blocked":"crashed";
+      throw error;
+    }finally{
+      if(timer)clearInterval(timer);
+      process.removeListener("SIGINT",requestShutdown);process.removeListener("SIGTERM",requestShutdown);
+      try{if(rt)await rt.set(terminalState);}finally{await lease.release();}
+    }
     return;
   }
   usage();

@@ -25,7 +25,7 @@ main{max-width:900px;margin:auto;padding:56px 28px 72px;min-height:calc(100vh - 
 </section>
 <section class="card install" id="linkAgent" style="margin-top:16px">
 <div class="terminal-head"><strong>02 · Link &amp; reconnect</strong><span class="label">Already installed</span></div>
-<div class="terminal"><p class="status">Pair once. Run this command to connect; the agent automatically reconnects when internet access returns.</p><div class="code" id="reconnectCommand"></div><div class="command-row"><button class="btn primary" type="button" id="copyReconnect">Copy connection command</button></div></div>
+<div class="terminal"><p class="status">Pair once. This command starts the supervised agent and reconnects automatically when internet access returns.</p><div class="code" id="reconnectCommand"></div><div class="command-row"><button class="btn primary" type="button" id="copyReconnect">Copy connection command</button></div></div>
 <div class="meta"><span>Auto-reconnect while running · no reinstall</span><button class="btn" type="button" data-view="connect">First-time pairing</button></div>
 </section>
 </section>
@@ -73,7 +73,7 @@ let selectedWindows=false;
 // export, PowerShell alias or npm invocation to reconnect.
 function launchCommand(action,windows){
  const launcher=windows?'& "$env:LOCALAPPDATA\\MadaCommander\\mada-commander.cmd"':'"$HOME/.local/bin/mada-commander"';
- if(action==="run")return launcher+" run";
+ if(action==="run")return launcher+" connect";
  if(action==="pair")return launcher+' pair "'+location.origin+'"';
  if(action==="project-add")return launcher+(windows?' project-add myproject "My project" "C:\\path\\to\\project"':' project-add myproject "My project" "/absolute/path/to/project"');
  throw Error("Invalid launcher action");
@@ -216,6 +216,7 @@ $("deleteAccount").onclick=async()=>{
 $("copyPair").onclick=()=>navigator.clipboard?.writeText($("pairCode").textContent);
 $("copyCommand").onclick=()=>navigator.clipboard?.writeText($("pairCommand").textContent);
 $("refreshAgents").onclick=refreshAgents;
+setInterval(()=>{if(signedIn&&!$("devices").hidden&&!document.hidden)void refreshAgents();},30000);
 async function refreshConnections(){
  const refresh=$("refreshConnections");
  refresh.disabled=true;
@@ -248,7 +249,10 @@ async function refreshConnections(){
  }finally{refresh.disabled=!signedIn;}
 }
 $("refreshConnections").onclick=refreshConnections;
+let agentsRefreshing=false;
 async function refreshAgents(){
+ if(agentsRefreshing)return;
+ agentsRefreshing=true;
  try{
   const d=await api("/api/agent/list");
   $("agentsStatus").textContent=d.agents.length?d.agents.length+" paired agent(s).":"No paired agent yet.";
@@ -256,15 +260,15 @@ async function refreshAgents(){
   for(const agent of d.agents){
    const row=document.createElement("div");row.className="agent";
    const title=document.createElement("strong");title.textContent=agent.name+" ";
-   const state=document.createElement("span");state.className="pill";state.textContent=agent.connected?"Connected":"Offline";
-   const meta=document.createElement("div");meta.className="label";meta.textContent="Agent ID: "+agent.agentId+" · Last seen: "+(agent.lastSeenAt||"never");
+   const state=document.createElement("span");state.className="pill";state.textContent=agent.connected?"Connected (recent heartbeat)":"Offline / may be reconnecting";state.className="pill "+(agent.connected?"ok":"warn");
+   const meta=document.createElement("div");meta.className="label";meta.textContent="Agent ID: "+agent.agentId+" · Last seen: "+(agent.lastSeenAt?new Date(agent.lastSeenAt).toLocaleString():"never");
    const revoke=document.createElement("button");revoke.className="btn danger";revoke.textContent="Revoke";revoke.onclick=async()=>{
     if(!confirm("Revoke this agent and cancel its queued jobs?"))return;
     revoke.disabled=true;try{await api("/api/agent/revoke","POST",{agentId:agent.agentId});await refreshAgents();}catch(e){$("agentsStatus").textContent=e.message;revoke.disabled=false;}
    };
    row.append(title,state,meta,revoke);$("agents").append(row);
   }
- }catch(e){$("agentsStatus").textContent=e.message;$("agentsStatus").className="status err";}
+ }catch(e){$("agentsStatus").textContent=e.message;$("agentsStatus").className="status err";}finally{agentsRefreshing=false;}
 }
 async function refreshReadiness(){
  const badge=$("readinessBadge"),summary=$("readinessSummary"),details=$("readinessDetails"),heroBadge=$("heroStatusBadge");

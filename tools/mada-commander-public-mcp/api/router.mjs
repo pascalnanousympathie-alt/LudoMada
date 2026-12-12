@@ -996,8 +996,14 @@ async function handleAgentPoll(req, res) {
   const agent = await agentUser(req);
   if (!agent) return jsonError(res, 401, "invalid_token");
   if (!await rateLimit("agent-poll:" + agent.agentId, 90, 60)) return jsonError(res, 429, "rate_limited");
+  const body=await readBody(req);
   const job = await withTransaction(async db => {
-    await db.query("UPDATE mada_public_agents SET last_seen_at = now() WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL", [agent.agentId, agent.userId]);
+    const updatedAgent=await db.query("UPDATE mada_public_agents SET last_seen_at = now() WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL RETURNING id", [agent.agentId, agent.userId]);
+    if(!updatedAgent.rowCount)return null;
+    if(body.recoveryProtocol===1){
+      const unresolved=await db.query("SELECT id FROM mada_public_jobs WHERE agent_id=$1 AND user_id=$2 AND status='running' ORDER BY started_at LIMIT 1",[agent.agentId,agent.userId]);
+      if(unresolved.rowCount)return {recoveryRequired:true,jobId:unresolved.rows[0].id};
+    }
     const next = await db.query(
       "SELECT id, project_id, profile, request FROM mada_public_jobs WHERE agent_id = $1 AND user_id = $2 AND status = 'queued' ORDER BY created_at ASC LIMIT 1 FOR UPDATE SKIP LOCKED",
       [agent.agentId, agent.userId]
@@ -1011,6 +1017,7 @@ async function handleAgentPoll(req, res) {
     if (!updated.rowCount) return null;
     return { jobId: row.id, projectId: row.project_id, profile: row.profile, request: row.request || {} };
   });
+  if(job?.recoveryRequired)return send(res,200,{job:null,recoveryRequired:true,jobId:job.jobId});
   return send(res, 200, { job });
 }
 
@@ -1196,19 +1203,31 @@ async function handleAgentComplete(req, res) {
   const jobId = String(body.jobId || "");
   const status = body.status === "succeeded" ? "succeeded" : body.status === "failed" ? "failed" : "";
   if (!/^[0-9a-f-]{36}$/i.test(jobId) || !status) return jsonError(res, 400, "invalid_request");
-  const r = await query("SELECT profile,request FROM mada_public_jobs WHERE id = $1 AND agent_id = $2 AND user_id = $3 AND status = 'running' LIMIT 1", [jobId, agent.agentId, agent.userId]);
+  const recovery=body.recovery===true,probe=body.recoveryProbe===true;
+  if((recovery||probe)&&status!=="failed"||recovery&&probe)return jsonError(res,400,"invalid_recovery");
+  const r = await query("SELECT profile,request,status FROM mada_public_jobs WHERE id = $1 AND agent_id = $2 AND user_id = $3 LIMIT 1", [jobId, agent.agentId, agent.userId]);
   if (!r.rowCount) return jsonError(res, 404, "not_found");
+  const settled=existing=>["succeeded","failed","cancelled"].includes(existing);
+  if(probe)return send(res,200,{ok:true,status:r.rows[0].status,alreadySettled:settled(r.rows[0].status)});
+  const ackable=existing=>settled(existing)&&(recovery||existing===status);
+  if(r.rows[0].status!=="running"){
+    if(ackable(r.rows[0].status))return send(res,200,{ok:true,alreadySettled:true,status:r.rows[0].status});
+    return jsonError(res,409,"job_state_conflict");
+  }
   if(status==="succeeded" && r.rows[0].profile==="extended" && body.result?.operation!==r.rows[0].request?.op)return jsonError(res,400,"operation_mismatch");
   const result = status === "succeeded" ? sanitizeResult(r.rows[0].profile, body.result) : null;
   if (status === "succeeded" && !result) return jsonError(res, 400, "invalid_result");
-  const errorSummary = status === "failed"
+  const errorSummary = recovery ? "Outcome uncertain after an interrupted local agent. Inspect actual effects before retrying; the operation was not replayed." : status === "failed"
     ? (r.rows[0].profile==="extended" ? "Workspace operation failed. Check input, revision, session, local opt-in and agent version." : "The local diagnostic failed. Check the local agent log for details.")
     : "";
   const updated = await query(
     "UPDATE mada_public_jobs SET status = $3, result = $4::jsonb, error_summary = $5, finished_at = now() WHERE id = $1 AND agent_id = $2 AND user_id = $6 AND status = 'running' RETURNING id",
     [jobId, agent.agentId, status, result ? JSON.stringify(result) : null, errorSummary, agent.userId]
   );
-  return send(res, updated.rowCount ? 200 : 409, { ok: Boolean(updated.rowCount) });
+  if(updated.rowCount)return send(res,200,{ok:true});
+  const again=await query("SELECT status FROM mada_public_jobs WHERE id=$1 AND agent_id=$2 AND user_id=$3",[jobId,agent.agentId,agent.userId]);
+  if(again.rowCount&&ackable(again.rows[0].status))return send(res,200,{ok:true,alreadySettled:true,status:again.rows[0].status});
+  return send(res,409,{ok:false});
 }
 
 async function handleDomainChallenge(res) {
