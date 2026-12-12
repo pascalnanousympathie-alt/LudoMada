@@ -12,7 +12,7 @@ test("only the least-privilege public tool surface is advertised", () => {
   assert.deepEqual(PUBLIC_TOOLS.slice(0, 5).map(t => t.name), [
     "mada_agent_status", "mada_list_projects", "mada_run_diagnostics", "mada_job_status", "mada_connection_help"
   ]);
-  assert.equal(PUBLIC_TOOLS.length, 49);
+  assert.equal(PUBLIC_TOOLS.length, 80);
   for (const tool of PUBLIC_TOOLS) {
     assert.equal(typeof tool.description, "string");
     assert.ok(tool.description.length >= 40);
@@ -235,7 +235,7 @@ test("live MCP HTTP surface initializes, lists tools, and challenges unauthentic
 
   const listed = await rpc({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} });
   assert.equal(listed.status, 200);
-  assert.equal(listed.body.result.tools.length, 49);
+  assert.equal(listed.body.result.tools.length, 80);
   assert.deepEqual(listed.body.result.tools.map(t => t.name), PUBLIC_TOOLS.map(t => t.name));
   assert.ok(listed.body.result.tools.every(t => t.outputSchema && t.outputSchema.type === "object"));
 

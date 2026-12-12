@@ -12,6 +12,8 @@ import {
 import { redactSensitive } from "./security.mjs";
 import { validateExtra } from "./catalog.mjs";
 import { terminal } from "./terminal.mjs";
+import { runMedia } from "./media-studio.mjs";
+import { mediaOperations } from "./media-catalog.mjs";
 import { projectAnalyze, sourceScan, binaryChecksum, toolchainCapabilities } from "./developer-tools.mjs";
 
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -182,6 +184,7 @@ export async function runExtra(project, { op, args: a }) {
   if (!validateExtra("mada_" + op, a, true)) throw Error("Invalid workspace request");
   const owner = JSON.stringify([project.agentId, project.projectId, await fs.realpath(project.path)]);
   const f = a.relativeFile;
+  if (Object.hasOwn(mediaOperations, op)) return runMedia(project, op, a);
   switch (op) {
     case "project_analyze": return projectAnalyze(project, a.directory);
     case "code_index":

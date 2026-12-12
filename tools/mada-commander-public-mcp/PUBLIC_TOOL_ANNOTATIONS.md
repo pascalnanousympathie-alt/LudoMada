@@ -74,4 +74,35 @@ Queued operations change queue state. Account summaries only read data.
 |`mada_find_references`|false|false|false|Find exact lexical identifier occurrences with file and line; not semantic references. Queue on a paired agent and poll mada_job_status.|
 |`mada_binary_checksum`|false|false|false|Compute SHA-256 for a supported project artifact up to 256 MiB without returning raw bytes. Queue on a paired agent and poll mada_job_status.|
 |`mada_toolchain_capabilities`|false|false|false|Report fixed local developer and media executable availability without running programs. Queue on a paired agent and poll mada_job_status.|
+|`mada_image_info`|false|false|false|Inspect local image dimensions, codec and size without returning pixels. Queue on a paired agent and poll mada_job_status.|
+|`mada_image_convert`|false|true|false|Convert a local PNG, JPEG or WebP image to the destination format. Queue on a paired agent and poll mada_job_status.|
+|`mada_image_resize`|false|true|false|Resize a local image to exact bounded pixel dimensions. Queue on a paired agent and poll mada_job_status.|
+|`mada_image_crop`|false|true|false|Crop a local image to an in-bounds rectangle. Queue on a paired agent and poll mada_job_status.|
+|`mada_image_rotate`|false|true|false|Rotate a local image clockwise by 90, 180 or 270 degrees. Queue on a paired agent and poll mada_job_status.|
+|`mada_image_flip`|false|true|false|Flip a local image horizontally or vertically. Queue on a paired agent and poll mada_job_status.|
+|`mada_image_grayscale`|false|true|false|Convert a local image to grayscale and save a new artifact. Queue on a paired agent and poll mada_job_status.|
+|`mada_image_thumbnail`|false|true|false|Create a bounded aspect-preserving image thumbnail without enlarging it. Queue on a paired agent and poll mada_job_status.|
+|`mada_image_compress`|false|true|false|Encode a local image as JPEG or WebP with an explicit quality setting. Queue on a paired agent and poll mada_job_status.|
+|`mada_image_ocr`|false|false|false|Recognize English text in a local image using Tesseract, with redacted bounded output. Queue on a paired agent and poll mada_job_status.|
+|`mada_audio_info`|false|false|false|Inspect audio codec, duration, sample rate and channels without returning raw audio. Queue on a paired agent and poll mada_job_status.|
+|`mada_audio_convert`|false|true|false|Convert local audio to WAV, MP3, FLAC, M4A or Ogg according to destination extension. Queue on a paired agent and poll mada_job_status.|
+|`mada_audio_cut`|false|true|false|Extract an audio time range into a new local artifact. Queue on a paired agent and poll mada_job_status.|
+|`mada_audio_normalize`|false|true|false|Apply single-pass EBU loudness normalization to local audio. Queue on a paired agent and poll mada_job_status.|
+|`mada_audio_denoise`|false|true|false|Reduce stationary background noise using FFmpeg spectral denoising. Queue on a paired agent and poll mada_job_status.|
+|`mada_audio_volume`|false|true|false|Adjust local audio amplitude by a specified percentage. Queue on a paired agent and poll mada_job_status.|
+|`mada_audio_fade`|false|true|false|Apply a timed audio fade-in or fade-out. Queue on a paired agent and poll mada_job_status.|
+|`mada_audio_mix`|false|true|false|Mix two local audio tracks with normalization, keeping the longer duration. Queue on a paired agent and poll mada_job_status.|
+|`mada_audio_resample`|false|true|false|Resample local audio to the requested sample rate in Hz. Queue on a paired agent and poll mada_job_status.|
+|`mada_audio_channels`|false|true|false|Convert local audio to mono or stereo. Queue on a paired agent and poll mada_job_status.|
+|`mada_audio_speed`|false|true|false|Change local audio playback tempo without deliberately changing pitch. Queue on a paired agent and poll mada_job_status.|
+|`mada_video_info`|false|false|false|Inspect video dimensions, duration and codecs without returning raw video. Queue on a paired agent and poll mada_job_status.|
+|`mada_video_convert`|false|true|false|Transcode local video to MP4, MOV, WebM or MKV using fixed local encoders. Queue on a paired agent and poll mada_job_status.|
+|`mada_video_cut`|false|true|false|Extract a bounded local video time range with its audio when present. Queue on a paired agent and poll mada_job_status.|
+|`mada_video_resize`|false|true|false|Resize local video to exact even pixel dimensions. Queue on a paired agent and poll mada_job_status.|
+|`mada_video_thumbnail`|false|true|false|Extract a video frame at a selected timestamp to a local image. Queue on a paired agent and poll mada_job_status.|
+|`mada_video_mute`|false|true|false|Save a copy of local video without an audio stream. Queue on a paired agent and poll mada_job_status.|
+|`mada_audio_extract`|false|true|false|Extract the first audio stream from local video into a supported audio format. Queue on a paired agent and poll mada_job_status.|
+|`mada_video_rotate`|false|true|false|Rotate local video clockwise while preserving audio when present. Queue on a paired agent and poll mada_job_status.|
+|`mada_video_speed`|false|true|false|Adjust local video speed and audio tempo together. Queue on a paired agent and poll mada_job_status.|
+|`mada_video_merge`|false|true|false|Concatenate two local videos with matching audio presence, scaling to the first video dimensions. Queue on a paired agent and poll mada_job_status.|
 |`mada_support`|true|false|false|Explain how to diagnose a disconnected agent, failed job or quota issue.|

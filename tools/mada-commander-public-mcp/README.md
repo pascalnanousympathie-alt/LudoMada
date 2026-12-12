@@ -6,7 +6,7 @@ This is a new, least-privilege service separate from `tools/personal-mcp-command
 
 ## Public feature boundary
 
-This branch defines 49 OAuth-scoped tools. The deployed baseline has 18. Apply the updated schema to a dedicated test database, update the local agent and test the server together before rollout. Old agents cannot execute the extended jobs. The full list is in PUBLIC_TOOL_ANNOTATIONS.md.
+This branch defines 80 OAuth-scoped tools. The deployed baseline has 18. Apply the updated schema to a dedicated test database, update the local agent and test the server together before rollout. Old agents cannot execute the extended jobs. The full list is in PUBLIC_TOOL_ANNOTATIONS.md.
 
 ### Workspace extensions
 
@@ -26,6 +26,10 @@ This branch defines 49 OAuth-scoped tools. The deployed baseline has 18. Apply t
 - mada_code_index and mada_find_references scan bounded UTF-8 source files and report lexical symbols or exact identifier occurrences. These are not LSP or AST-based semantic results. Sensitive/linked/oversized files are skipped; no source snippets are returned.
 - mada_binary_checksum hashes supported project artifacts up to 256 MiB in bounded chunks, without returning bytes. Protected paths and linked files remain excluded; this is integrity verification, not a binary upload/download service.
 - mada_toolchain_capabilities reports fixed local executable availability without invoking programs, exposing PATH or installing dependencies. Platform-native builds and desktop controls require separate actual verification.
+
+### Local media studio
+
+The 31 local media tools process PNG/JPEG/WebP images, WAV/MP3/FLAC/M4A/Ogg audio and MP4/MOV/WebM/MKV video. FFmpeg/FFprobe and English Tesseract must be available on the paired device. Output extension selects a fixed encoder. Inputs are snapshotted from bounded registered workspace files, metadata is omitted from probe results, external track references are disabled, and output publication refuses existing files. Inputs are limited to 128 MiB each, outputs to 64 MiB, dimensions to 4096 pixels per axis and 12 million pixels total, and timed media to 600 seconds. Processing has a deadline; large jobs may be rejected. OCR output is redacted and bounded. This is local processing, not text-to-image, music or video generation. Install tools on the local agent; run npm run test:media for actual encoder/OCR tests. Public MCP server installation does not require those local executables.
 
 ### Plans and testing
 
@@ -156,7 +160,7 @@ sv restart mada-commander
 tail -n 80 "$PREFIX/var/log/sv/mada-commander/current"
 ```
 
-A current heartbeat is considered connected for 90 seconds. Server-side runtime monitoring runs every 15 minutes and checks both production aliases for health, MCP initialization, the expected 49-tool catalog after rollout, and that the Google OAuth configuration/database path fails closed for a deliberately invalid authorization transaction. The canary does not create persistent OAuth state rows and does not pretend to complete an actual user consent or token exchange; those require a dedicated end-to-end test account/approval path.
+A current heartbeat is considered connected for 90 seconds. Server-side runtime monitoring runs every 15 minutes and checks both production aliases for health, MCP initialization, the expected 80-tool catalog after rollout, and that the Google OAuth configuration/database path fails closed for a deliberately invalid authorization transaction. The canary does not create persistent OAuth state rows and does not pretend to complete an actual user consent or token exchange; those require a dedicated end-to-end test account/approval path.
 
 OAuth server failures now include a generated `x-request-id` and a redacted route-stage event. Use that ID to correlate a failure in Vercel logs. Never add OAuth codes, tokens, cookies, client secrets, or full callback URLs to logs or issue reports.
 
