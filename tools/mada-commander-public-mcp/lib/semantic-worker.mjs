@@ -4,6 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import {redactSensitive} from "./security.mjs";
+// Fixed progress labels only: no project paths, contents, or error text.
+parentPort.postMessage({phase:"compiler-loaded"});
 const ROOT="/__mada_workspace__/",LIB="/__mada_ts_lib__/";
 const libDir=path.dirname(createRequire(import.meta.url).resolve("typescript"));
 const libNames=new Set(fs.readdirSync(libDir).filter(x=>/^lib\.[a-z0-9.-]+\.d\.ts$/.test(x)));
@@ -22,6 +24,9 @@ const readFile=name=>{
  return undefined;
 };
 const host={
+ // The worker handles exactly one immutable source snapshot. No files or
+ // options can change during its lifetime, including during edit previews.
+ getProjectVersion:()=>"1",
  getCompilationSettings:()=>options,getScriptFileNames:()=>[...memory.keys()],getScriptVersion:()=>"0",
  getScriptSnapshot:name=>{const text=readFile(name);return text===undefined?undefined:ts.ScriptSnapshot.fromString(text);},
  getCurrentDirectory:()=>ROOT.slice(0,-1),getDefaultLibFileName:()=>LIB+ts.getDefaultLibFileName(options),
@@ -33,7 +38,15 @@ const ls=ts.createLanguageService(host,ts.createDocumentRegistry(),syntaxOnly?ts
 const file=ROOT+args.relativeFile,limit=args.limit||50;
 const safe=(s,n=300)=>redactSensitive(String(s??""),n);
 const display=parts=>safe(ts.displayPartsToString(parts||[]),1000);
-const program=()=>ls.getProgram();
+let programValue;
+const program=()=>{
+ if(!programValue){
+  parentPort.postMessage({phase:"program-building"});
+  programValue=ls.getProgram();
+  parentPort.postMessage({phase:"program-ready"});
+ }
+ return programValue;
+};
 const astSources=new Map();
 function sourceFor(name){
  if(!syntaxOnly)return program()?.getSourceFile(name);
@@ -79,6 +92,7 @@ function branch(n){return ts.isIfStatement(n)||ts.isForStatement(n)||ts.isForInS
 function countBranches(n){let count=0;const pending=[n];while(pending.length){const x=pending.pop();if(x!==n&&ts.isFunctionLike(x))continue;if(branch(x))count++;ts.forEachChild(x,c=>{pending.push(c);});}return count;}
 function execute(){
  const sf=source();
+ parentPort.postMessage({phase:"operation-running"});
  switch(op){
  case "code_parse":{let nodes=0;const counts=new Map();walk(sf,n=>{nodes++;const k=ts.SyntaxKind[n.kind];counts.set(k,(counts.get(k)||0)+1);});return {nodes,statements:sf.statements.length,nodeKinds:[...counts].sort((a,b)=>b[1]-a[1]).slice(0,30).map(([kind,count])=>({kind,count})),syntax:(sf.parseDiagnostics||[]).slice(0,20).map(d=>astDiag(sf,d))};}
  case "code_outline":{const tree=ls.getNavigationTree(file),rows=[];const pending=(tree.childItems||[]).map(x=>[x,0]).reverse();while(pending.length&&rows.length<limit){const [n,depth]=pending.pop(),l=loc(file,n.nameSpan||n.spans?.[0]);if(l)rows.push({...l,name:safe(n.text,160),kind:safe(n.kind,40),depth});for(const child of [...(n.childItems||[])].reverse())pending.push([child,depth+1]);}return {items:rows,truncated:pending.length>0};}
