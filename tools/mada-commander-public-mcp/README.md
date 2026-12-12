@@ -6,7 +6,7 @@ This is a new, least-privilege service separate from `tools/personal-mcp-command
 
 ## Public feature boundary
 
-This branch defines 180 OAuth-scoped tools. The deployed baseline has 18. Apply the updated schema to a dedicated test database, update the local agent and test the server together before rollout. Old agents cannot execute the extended jobs. The full list is in PUBLIC_TOOL_ANNOTATIONS.md.
+This branch defines 190 OAuth-scoped tools. The deployed baseline has 18. Apply the updated schema to a dedicated test database, update the local agent and test the server together before rollout. Old agents cannot execute the extended jobs. The full list is in PUBLIC_TOOL_ANNOTATIONS.md.
 
 ### Workspace extensions
 
@@ -60,6 +60,12 @@ Twelve tools parse HTML5, check static local links and assets, inspect metadata 
 Eight SQLite tools create an owned temporary development database (Python 3 with sqlite3 required), apply bounded transactional SQL migrations from registered workspace SQL files, run read-only queries and query plans, inspect tables/columns/indexes, export bounded formula-safe CSV, and close the private database. The fixed worker disables external database attachment, extension loading, virtual tables, user triggers and arbitrary pragmas, applies SQLite execution/size limits, and never connects to a production database. Results are bounded and filtered. This is SQLite development/testing, not a PostgreSQL/Supabase/Neon production migration service.
 
 Six workflow tools validate a bounded JSON plan (1 to 8 steps, explicit local inspection allowlist), create an owned in-memory workflow, execute one step or up to three steps per call, stop on a failed handler/assertion, report status, cancel between calls, and write a new SHA-256-verified JSON evidence report. Plan shape: {"name":"QA","steps":[{"name":"HTML","op":"web_html_validate","args":{"relativeFile":"index.html"},"expect":{"field":"errorCount","equals":0}}]}. No background scheduler, arbitrary code execution, external calls, recursive workflows or production mutations. Database/workflow sessions expire after 30 minutes of inactivity and are isolated by paired project.
+
+### AI provider adapters (catalogue reaches 190 tools)
+
+Ten AI tools inspect local provider readiness and route bounded image generation/editing, music, voice, video, transcription, text, and owned-job status/cancellation through the existing explicitly allowlisted MCP bridge. The agent owner installs a private mode-0600 ai-providers.json under ~/.config/mada-commander/ (see ai-providers.example.json, disabled illustrative mapping), and maps every canonical input to the exact provider's actual MCP tool schema plus selected result fields. Configure the real MCP server separately in mcp-integrations.json using environment-variable names for credentials. The example tool name is illustrative, not a verified vendor endpoint. Optional absolute MADA_AI_PROVIDER_CONFIG and MADA_AI_MCP_CONFIG are local agent settings, never remote tool inputs.
+
+The provider must be enabled and MADA_ENABLE_AI_PROVIDER_CALLS=1 set locally. Metered calls additionally require allowMetered=true in local configuration and confirmMetered=true on each invocation; no automatic retries. Provider credentials remain in the existing bridge. Only opaque asset/job IDs are accepted; editing/transcription require a project-owned or locally approved provider asset. Jobs/assets returned by providers are tracked in memory by agent/project and mapping fingerprint for 24 hours. The bridge must explicitly allow the mapped upstream tool, and its write gate is unchanged. The adapter returns mapped IDs, actual provider status and bounded redacted text, not arbitrary URLs, binary uploads, or a guarantee of generated output. Local MCP protocol fixture tests exercise every adapter; real OpenArt/Higgsfield/ElevenLabs/OpenAI/Ollama or other vendor generation requires independently configured credentials, compatible mappings and authorized live testing. No provider credits are consumed by the fixture suite.
 
 ### Plans and testing
 
@@ -190,7 +196,7 @@ sv restart mada-commander
 tail -n 80 "$PREFIX/var/log/sv/mada-commander/current"
 ```
 
-A current heartbeat is considered connected for 90 seconds. Server-side runtime monitoring runs every 15 minutes and checks both production aliases for health, MCP initialization, the expected 180-tool catalog after rollout, and that the Google OAuth configuration/database path fails closed for a deliberately invalid authorization transaction. The canary does not create persistent OAuth state rows and does not pretend to complete an actual user consent or token exchange; those require a dedicated end-to-end test account/approval path.
+A current heartbeat is considered connected for 90 seconds. Server-side runtime monitoring runs every 15 minutes and checks both production aliases for health, MCP initialization, the expected 190-tool catalog after rollout, and that the Google OAuth configuration/database path fails closed for a deliberately invalid authorization transaction. The canary does not create persistent OAuth state rows and does not pretend to complete an actual user consent or token exchange; those require a dedicated end-to-end test account/approval path.
 
 OAuth server failures now include a generated `x-request-id` and a redacted route-stage event. Use that ID to correlate a failure in Vercel logs. Never add OAuth codes, tokens, cookies, client secrets, or full callback URLs to logs or issue reports.
 

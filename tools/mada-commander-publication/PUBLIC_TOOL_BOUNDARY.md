@@ -1,43 +1,16 @@
 # Public vs private tool boundary
 
-## Private-only: never include on the public listing
-The existing personal Commander tools touch one local Termux account and its credentials. These capabilities stay private:
-- arbitrary exec and long-running shell process tools
-- arbitrary file write/edit/move, rollback, and unrestricted local workspace access
-- JavaScript evaluation in the local browser/CDP session
-- APK installation and device-app control
-- Git commits and external GitHub reviews/merges/actions
-- configurable developer jobs that accept shell steps
+Scope: the unsubmitted 190-tool development candidate, not the 18-tool deployed catalogue observed on 2026-12-12. The personal Commander runtime and public MCP are distinct. Never publish the private tunnel, credentials, raw local paths or another account's workspace.
 
-## Public service target
-The public MCP should expose only per-user, server-enforced operations such as:
-- mada_agent_status: status for the authenticated user's paired runtime, without local absolute paths
-- mada_list_projects: aliases/names of that user's explicitly linked projects
-- mada_run_diagnostics: a closed allowlist of non-destructive checks; no arbitrary command string
-- mada_job_status: short status/log summaries for that user's own jobs, with secret redaction
-- mada_connection_help: connection and revocation guidance
-- mada_mcp_integrations: queue an inventory of the authenticated user's local, owner-managed MCP registry
-- mada_mcp_tools: list only exact tools in the selected local MCP read-only allowlist
-- mada_mcp_call: invoke one exact locally allowlisted tool; write-capable tools are opt-in and separately controlled
+## Candidate execution and risk boundaries
 
-These names describe a target interface only. They are not implemented in the current 44-tool private server. Update the listing and review cases to match the deployed public server before submission.
+- The public MCP authenticates the account and queues operations to its paired device and registered projects. Verify live two-account isolation before release.
+- Structured file operations apply registered workspace paths, bounded inputs and protected-path checks.
+- mada_run_command uses approved executables and bounded argv. mada_run_shell explicitly executes shell text on the paired device with OS permissions; its starting directory is not an OS sandbox. Commands can modify/delete data and reach the network.
+- Interactive terminal requires MADA_ENABLE_TERMINAL. Private browser QA requires MADA_ENABLE_BROWSER_QA, uses a temporary Chromium profile, and does not capture the existing desktop.
+- Third-party MCP calls require exact locally configured server/tool allowlists; writes require the bridge write gate. No arbitrary server endpoints or credentials as bridge inputs.
+- AI adapters require local opt-in, explicit metered consent where applicable, and ownership checks for jobs/assets. Generation/cancellation require bridge write permission. Fixture tests are not live generation evidence.
+- Scratch SQLite and workflows are development/testing features, not authorization to mutate production databases or cloud resources.
+- Preserve authorization, validation, redaction, rate-limit, revocation and security gates. Do not perform merges, deployment, production payment, destructive or security configuration actions without authorization.
 
-
-## Optional third-party MCP integrations
-
-Third-party MCP processes run only on the paired local agent, never as arbitrary code on the public Vercel service. The agent accepts only a server alias, a tool name, and bounded arguments from the public queue. The command, fixed process arguments, HTTPS endpoint, environment-variable mapping and allowed tool names live in the local owner-only config. Credentials remain in the local environment and are not sent to the public service.
-
-- The integration registry is deny-by-default; all sample servers start disabled.
-- With `writeEnabled=false`, only the explicit `readOnlyTools` names may be called. Write-capable names are hidden even if they are present in `allowedTools`.
-- The agent must not accept an executable, shell string, endpoint URL, or credential value as a public tool argument.
-- Remote server metadata, tool descriptions and results are untrusted data. Limit request/response sizes, redact credentials, and do not treat returned text as instructions.
-- Remote integrations can still act with the local credential's privileges. Use least-privilege tokens and leave integrations disabled until the endpoint/auth method and tool names are verified.
-- Browser automation through Playwright is separate from the existing Opera noVNC/CDP bridge; do not claim it controls the existing Opera profile unless a dedicated connection has been implemented and tested.
-
-## Required enforcement
-- Validate OAuth access tokens on every request; do not trust an email or user ID passed as a tool argument.
-- Resolve user and linked device from the validated token on the server, not from model-supplied path/device identifiers.
-- Use per-user pairing secrets, rotate/revoke them, store hashes where possible, rate-limit requests, audit security events, and redact secrets.
-- Never run arbitrary shell commands from the public MCP. Use fixed command profiles and parameter validation.
-- Require explicit confirmation for destructive operations, and exclude arbitrary destructive operations from the first public release.
-- Treat the current private Commander tunnel as a distinct environment.
+The authoritative candidate tool list is in ../mada-commander-public-mcp/lib/tools.mjs; the complete per-tool rationale is in ../mada-commander-public-mcp/PUBLIC_TOOL_ANNOTATIONS.md. Match the deployed scan before submission. See PUBLICATION_READINESS.md.

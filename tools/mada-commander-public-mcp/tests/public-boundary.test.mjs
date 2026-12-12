@@ -12,7 +12,7 @@ test("only the least-privilege public tool surface is advertised", () => {
   assert.deepEqual(PUBLIC_TOOLS.slice(0, 5).map(t => t.name), [
     "mada_agent_status", "mada_list_projects", "mada_run_diagnostics", "mada_job_status", "mada_connection_help"
   ]);
-  assert.equal(PUBLIC_TOOLS.length, 180);
+  assert.equal(PUBLIC_TOOLS.length, 190);
   for (const tool of PUBLIC_TOOLS) {
     assert.equal(typeof tool.description, "string");
     assert.ok(tool.description.length >= 40);
@@ -24,7 +24,8 @@ test("only the least-privilege public tool surface is advertised", () => {
     assert.ok(tool.outputSchema && tool.outputSchema.type === "object");
     assert.equal(
       tool.annotations.openWorldHint,
-      ["mada_mcp_tools", "mada_mcp_call", "mada_run_command", "mada_run_shell", "mada_terminal_start", "mada_terminal_input", "mada_click"].includes(tool.name),
+      ["mada_mcp_tools", "mada_mcp_call", "mada_run_command", "mada_run_shell", "mada_terminal_start", "mada_terminal_input", "mada_click",
+       "mada_ai_image_generate", "mada_ai_image_edit", "mada_ai_music_generate", "mada_ai_voice_generate", "mada_ai_video_generate", "mada_ai_audio_transcribe", "mada_ai_text_generate", "mada_ai_job_status", "mada_ai_job_cancel"].includes(tool.name),
       "only reviewed external operations are open-world"
     );
     if (tool.name === "mada_run_diagnostics") {
@@ -235,7 +236,7 @@ test("live MCP HTTP surface initializes, lists tools, and challenges unauthentic
 
   const listed = await rpc({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} });
   assert.equal(listed.status, 200);
-  assert.equal(listed.body.result.tools.length, 180);
+  assert.equal(listed.body.result.tools.length, 190);
   assert.deepEqual(listed.body.result.tools.map(t => t.name), PUBLIC_TOOLS.map(t => t.name));
   assert.ok(listed.body.result.tools.every(t => t.outputSchema && t.outputSchema.type === "object"));
 

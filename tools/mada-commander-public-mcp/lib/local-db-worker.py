@@ -148,8 +148,8 @@ def main(request, db):
                 raise ValueError("invalid table")
             if not conn.execute("SELECT 1 FROM sqlite_schema WHERE name=? AND type IN ('table','view')", (name,)).fetchone():
                 raise ValueError("missing table")
-            columns = conn.execute('PRAGMA table_info("' + name + '")').fetchall()
-            indexes = conn.execute('PRAGMA index_list("' + name + '")').fetchall()
+            columns = conn.execute('SELECT cid,name,type,"notnull",dflt_value,pk FROM pragma_table_info(?)', (name,)).fetchall()
+            indexes = conn.execute('SELECT seq,name,"unique",origin,partial FROM pragma_index_list(?)', (name,)).fetchall()
             return {
                 "tableName": name,
                 "columns": [{"name": r[1], "type": r[2], "notNull": bool(r[3]), "primaryKey": bool(r[5]), "hasDefault": r[4] is not None} for r in columns[:100]],

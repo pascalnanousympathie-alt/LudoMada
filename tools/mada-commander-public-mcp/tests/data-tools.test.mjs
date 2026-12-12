@@ -31,6 +31,8 @@ test("all 14 data and workflow operations use real isolated SQLite and local QA 
  const migration=await call("db_migration_apply",{...session,relativeFile:"migration.sql"});assert.equal(migration.applied,true);assert.equal(migration.statements,3);
  const list=await call("db_table_list",session);assert.deepEqual(list.tables,[{name:"items",type:"table"}]);
  const table=await call("db_table_info",{...session,tableName:"items"});assert.equal(table.columns.length,4);assert.ok(table.indexes.some(x=>x.name==="ix_items_name"));
+ await assert.rejects(()=>call("db_table_info",{...session,tableName:'items"); DROP TABLE items; --'}));
+ assert.equal((await call("db_table_info",{...session,tableName:"items"})).columns.length,4);
  const q=await call("db_query",{...session,relativeFile:"query.sql",limit:2});assert.equal(q.rows.length,2);assert.equal(q.truncated,true);assert.equal(q.rows[0][1],"=1+2");assert.equal(q.rows[0][3],"[REDACTED]");
  const plan=await call("db_query_plan",{...session,relativeFile:"plan.sql"});assert.ok(plan.rows.some(row=>row.some(v=>typeof v==="string"&&v.includes("ix_items_name"))));
  await assert.rejects(()=>call("db_migration_apply",{...session,relativeFile:"rollback.sql"}));
