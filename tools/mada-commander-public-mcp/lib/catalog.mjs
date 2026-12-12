@@ -2,6 +2,7 @@ import { REQUIRED_SCOPE } from "./security.mjs";
 import { mediaOperations } from "./media-catalog.mjs";
 import { artifactOperations } from "./artifact-catalog.mjs";
 import { semanticOperations } from "./semantic-catalog.mjs";
+import { androidOperations } from "./android-catalog.mjs";
 
 const str = (maxLength, minLength = 1) => ({ type: "string", minLength, maxLength });
 const num = (maximum) => ({ type: "integer", minimum: 0, maximum });
@@ -99,6 +100,7 @@ const operations = {
   ...mediaOperations,
   ...artifactOperations,
   ...semanticOperations,
+  ...androidOperations,
   support: ["Explain how to diagnose a disconnected agent, failed job or quota issue.", {}, "account"],
 };
 export const extraTools = Object.entries(operations).map(([key, [description, fields, kind]]) => {
