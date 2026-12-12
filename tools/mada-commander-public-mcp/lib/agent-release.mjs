@@ -126,11 +126,14 @@ export async function installRelease({dir,base,version,action,confirmed=false,in
     const before=await cachedRelease(dir,base,current),target=await cachedRelease(dir,base,version);
     const runner=install|| (async(file)=>{
      const args=["install","--global","--prefix",prefix,"--offline","--ignore-scripts","--no-audit","--no-fund",file];
+     // Android/Termux can require more time for real offline bundled installs.
+     // Keep a finite bound; Linux/macOS/Windows retain the original limit.
+     const installTimeoutMs=platform==="android"?300000:120000;
      const run=promisify(execFile);
      if(platform==="win32"){
       const cli=path.join(path.dirname(process.execPath),"node_modules","npm","bin","npm-cli.js");
-      await fs.access(cli);await run(process.execPath,[cli,...args],{cwd:home,timeout:120000,windowsHide:true});
-     }else await run("npm",args,{cwd:home,timeout:120000});
+      await fs.access(cli);await run(process.execPath,[cli,...args],{cwd:home,timeout:installTimeoutMs,windowsHide:true});
+     }else await run("npm",args,{cwd:home,timeout:installTimeoutMs});
     });
     const verify=async(v)=>{
      const p=JSON.parse(await fs.readFile(path.join(expected,"package.json"),"utf8"));
