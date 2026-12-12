@@ -5,6 +5,7 @@ import {semanticOperations} from "./semantic-catalog.mjs";
 const EXT=new Set([".ts",".tsx",".js",".jsx",".mjs",".cjs",".mts",".cts"]);
 const SINGLE=new Set(["code_parse","code_outline","code_complexity","code_format_preview"]);
 const MAX_FILE=128000,MAX_TOTAL=2000000,MAX_FILES=60;
+const PROGRESS_PHASES=new Set(["compiler-loaded","program-building","program-ready","operation-running"]);
 let active=0;
 export async function runSemantic(project,op,args){
  if(!Object.hasOwn(semanticOperations,op))throw Error("Unknown semantic tool");
@@ -30,10 +31,16 @@ export async function runSemantic(project,op,args){
    const worker=new Worker(new URL("./semantic-worker.mjs",import.meta.url),{
     workerData:{op,args,files},env:{},execArgv:[],resourceLimits:{maxOldGenerationSizeMb:192,maxYoungGenerationSizeMb:32,stackSizeMb:4}
    });
-   let done=false;
+   let done=false,phase="worker-start";
    const finish=(error,value)=>{if(done)return;done=true;clearTimeout(timer);worker.terminate().catch(()=>{});error?reject(error):resolve(value);};
-   const timer=setTimeout(()=>finish(Error("Semantic analysis deadline exceeded")),25000);
-   worker.once("message",message=>message?.ok?finish(null,message.result):finish(Error(message?.error||"Semantic analysis failed")));
+   // Progress messages do not reset or extend the existing wall-clock deadline.
+   const timer=setTimeout(()=>finish(Error("Semantic analysis deadline exceeded ("+phase+")")),25000);
+   worker.on("message",message=>{
+    if(done)return;
+    if(PROGRESS_PHASES.has(message?.phase)){phase=message.phase;return;}
+    if(message?.ok===true)finish(null,message.result);
+    else finish(Error(message?.error||"Semantic analysis failed"));
+   });
    worker.once("error",()=>finish(Error("Semantic analysis worker failed")));
    worker.once("exit",()=>finish(Error("Semantic analysis worker exited")));
   });

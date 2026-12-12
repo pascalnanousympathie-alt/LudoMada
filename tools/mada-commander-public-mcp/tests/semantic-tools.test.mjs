@@ -6,7 +6,7 @@ import path from "node:path";
 import {runExtra} from "../lib/workspace.mjs";
 import {semanticOperations} from "../lib/semantic-catalog.mjs";
 const math="export interface User { name: string }\nexport interface Greeter { greet(): string }\nexport class English implements Greeter { greet(){return 'hello';} }\nexport function add(a:number,b:number):number { if(a>0){return a+b;} return b; }\nexport function messy( x:number){return x+1;}\n";
-const main="import {add, type User, type Greeter} from './math';\nexport function run(){const user:User={name:'Mada'};const total=add(1,2); const item={apple:1,banana:2}; const unused=9; return total+item.apple;}\nexport function bad(){const item={value:1};return item.valeu;}\nexport const greeter:Greeter|null=null;\n";
+const main="import {add, type User, type Greeter} from './math';\nexport function run(){const user:User={name:'Mada'};const total=add(1,2); const item={apple:1,banana:2}; const unused=9; return total+item.apple;}\nexport function bad(){const item={value:1};return item.valeu;}\nexport const greeter:Greeter|null=null;\nexport const builtInPromise=Promise.resolve(1).then(n=>n.toFixed());\nexport const builtInElement=document.createElement(\"div\");\n";
 function at(text,needle,delta=0){
  const index=text.indexOf(needle)+delta;
  assert.ok(text.includes(needle));
@@ -31,7 +31,7 @@ test("real TypeScript compiler language service implements all semantic operatio
  ["go_to_definition","main.ts",{...limited,...at(main,"add(1,2)")},r=>assert.ok(r.items.some(x=>x.relativeFile==="math.ts"&&x.name==="add"))],
  ["semantic_references","math.ts",{...limited,...at(math,"add(a:")},r=>assert.ok(r.items.some(x=>x.relativeFile==="main.ts"))],
  ["code_hover","main.ts",at(main,"add(1,2)"),r=>{assert.equal(r.found,true);assert.match(r.display,/number/);}],
- ["code_diagnostics","main.ts",limited,r=>assert.ok(r.items.some(x=>x.code===2551||x.code===2339))],
+ ["code_diagnostics","main.ts",limited,r=>{assert.ok(r.items.some(x=>x.code===2551||x.code===2339));assert.ok(!r.items.some(x=>x.location?.relativeFile==="main.ts"&&x.location.line>=at(main,"export const builtInPromise").line),"default ES and DOM library semantics must be retained");}],
  ["code_completions","main.ts",{...limited,...at(main,"item.apple",5)},r=>assert.ok(r.items.some(x=>x.name==="apple"))],
  ["code_signature_help","main.ts",{...limited,...at(main,"add(1,2)",6)},r=>{assert.equal(r.found,true);assert.ok(r.items.some(x=>x.parameters.length===2));}],
  ["code_rename_preview","math.ts",{...limited,...at(math,"add(a:"),newName:"sum"},r=>{assert.equal(r.canRename,true);assert.ok(r.items.some(x=>x.relativeFile==="main.ts"));}],
