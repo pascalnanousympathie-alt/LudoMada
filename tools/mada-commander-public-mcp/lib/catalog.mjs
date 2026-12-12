@@ -6,6 +6,7 @@ import { androidOperations } from "./android-catalog.mjs";
 import { nativeOperations } from "./native-catalog.mjs";
 import { browserOperations } from "./browser-catalog.mjs";
 import { webOperations } from "./web-catalog.mjs";
+import { dataOperations } from "./data-catalog.mjs";
 
 const str = (maxLength, minLength = 1) => ({ type: "string", minLength, maxLength });
 const num = (maximum) => ({ type: "integer", minimum: 0, maximum });
@@ -107,6 +108,7 @@ const operations = {
   ...nativeOperations,
   ...browserOperations,
   ...webOperations,
+  ...dataOperations,
   support: ["Explain how to diagnose a disconnected agent, failed job or quota issue.", {}, "account"],
 };
 export const extraTools = Object.entries(operations).map(([key, [description, fields, kind]]) => {

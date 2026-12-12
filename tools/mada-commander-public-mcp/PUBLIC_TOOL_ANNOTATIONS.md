@@ -191,4 +191,18 @@ Queued operations change queue state. Account summaries only read data.
 |`mada_cloud_config_inventory`|false|false|false|Discover recognized local hosting configuration files for Vercel, Cloudflare, Railway, Render and containers. Queue on a paired agent and poll mada_job_status.|
 |`mada_cloud_config_validate`|false|false|false|Parse a local Vercel, Wrangler or Railway JSON config and report selected structure checks without returning environment values. Queue on a paired agent and poll mada_job_status.|
 |`mada_web_site_package`|false|true|false|Package approved static website assets into a new ZIP with verified SHA-256. No network access or deployment. Queue on a paired agent and poll mada_job_status.|
+|`mada_db_session_start`|false|true|false|Create a private, temporary SQLite development database for the paired project. No external database connection. Queue on a paired agent and poll mada_job_status.|
+|`mada_db_migration_apply`|false|true|false|Apply a bounded local SQL migration transaction to an owned temporary SQLite database. No production or external database access. Queue on a paired agent and poll mada_job_status.|
+|`mada_db_query`|false|false|false|Run one bounded read-only SQL query from a workspace SQL file against an owned temporary SQLite database. Queue on a paired agent and poll mada_job_status.|
+|`mada_db_table_list`|false|false|false|List user tables and views in an owned temporary SQLite database. Queue on a paired agent and poll mada_job_status.|
+|`mada_db_table_info`|false|false|false|Inspect columns and index names in one table of an owned temporary SQLite database. Queue on a paired agent and poll mada_job_status.|
+|`mada_db_query_plan`|false|false|false|Inspect a SQLite query plan for one read-only local SQL file in an owned temporary database. Queue on a paired agent and poll mada_job_status.|
+|`mada_db_export_csv`|false|true|false|Export bounded read-only query results from an owned temporary database to a new formula-safe workspace CSV. Queue on a paired agent and poll mada_job_status.|
+|`mada_db_session_close`|false|true|false|Close and remove only the owned temporary SQLite development database. Queue on a paired agent and poll mada_job_status.|
+|`mada_workflow_start`|false|true|false|Validate a local JSON QA plan and create an owned in-memory workflow from allowlisted local inspection tools. Queue on a paired agent and poll mada_job_status.|
+|`mada_workflow_step`|false|true|false|Execute the next allowlisted step in an owned workflow and record its actual assertion outcome. Queue on a paired agent and poll mada_job_status.|
+|`mada_workflow_run`|false|true|false|Execute up to three remaining local QA workflow steps, stopping on a failed assertion or handler. Queue on a paired agent and poll mada_job_status.|
+|`mada_workflow_status`|false|false|false|Inspect progress and bounded evidence of an owned local workflow. Queue on a paired agent and poll mada_job_status.|
+|`mada_workflow_cancel`|false|true|false|Cancel future steps of an owned workflow between executions; no background process is started. Queue on a paired agent and poll mada_job_status.|
+|`mada_workflow_report`|false|true|false|Save an owned workflow's bounded evidence as a new verified workspace JSON report. Queue on a paired agent and poll mada_job_status.|
 |`mada_support`|true|false|false|Explain how to diagnose a disconnected agent, failed job or quota issue.|
