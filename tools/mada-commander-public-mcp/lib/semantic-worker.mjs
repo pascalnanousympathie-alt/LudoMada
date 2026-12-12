@@ -8,6 +8,9 @@ const ROOT="/__mada_workspace__/",LIB="/__mada_ts_lib__/";
 const libDir=path.dirname(createRequire(import.meta.url).resolve("typescript"));
 const libNames=new Set(fs.readdirSync(libDir).filter(x=>/^lib\.[a-z0-9.-]+\.d\.ts$/.test(x)));
 const {op,args,files}=workerData;
+// These six operations use syntax/navigation/formatting or bounded module
+// resolution only. Keep a full semantic service for the other operations.
+const syntaxOnly=new Set(["code_imports","code_parse","code_complexity","code_outline","code_format_preview","code_dependency_graph"]).has(op);
 const memory=new Map(files.map(f=>[ROOT+f.name,f.text]));
 const directorySet=new Set([ROOT.slice(0,-1),LIB.slice(0,-1)]);
 for(const key of memory.keys()){let d=path.posix.dirname(key);while(d!=="/"){directorySet.add(d);d=path.posix.dirname(d);}}
@@ -26,16 +29,23 @@ const host={
  readFile,directoryExists:name=>directorySet.has(name),getDirectories:name=>[...directorySet].filter(d=>path.posix.dirname(d)===name),
  readDirectory:()=>[...memory.keys()],useCaseSensitiveFileNames:()=>true,getNewLine:()=>"\n",realpath:name=>name
 };
-const ls=ts.createLanguageService(host,ts.createDocumentRegistry());
+const ls=ts.createLanguageService(host,ts.createDocumentRegistry(),syntaxOnly?ts.LanguageServiceMode.Syntactic:ts.LanguageServiceMode.Semantic);
 const file=ROOT+args.relativeFile,limit=args.limit||50;
 const safe=(s,n=300)=>redactSensitive(String(s??""),n);
 const display=parts=>safe(ts.displayPartsToString(parts||[]),1000);
 const program=()=>ls.getProgram();
-const source=()=>{const f=program()?.getSourceFile(file);if(!f)throw Error("Source unavailable");return f;};
+const astSources=new Map();
+function sourceFor(name){
+ if(!syntaxOnly)return program()?.getSourceFile(name);
+ if(!memory.has(name))return undefined;
+ if(!astSources.has(name))astSources.set(name,ts.createSourceFile(name,memory.get(name),options.target,true));
+ return astSources.get(name);
+}
+const source=()=>{const f=sourceFor(file);if(!f)throw Error("Source unavailable");return f;};
 function coords(sf,start){const p=sf.getLineAndCharacterOfPosition(Math.max(0,Math.min(sf.text.length,start)));return {line:p.line+1,column:p.character+1};}
 function loc(name,span){
  if(!name.startsWith(ROOT)||!memory.has(name))return null;
- const sf=program()?.getSourceFile(name);if(!sf||!span)return null;
+ const sf=sourceFor(name);if(!sf||!span)return null;
  return {relativeFile:name.slice(ROOT.length),...coords(sf,span.start),end:coords(sf,span.start+span.length),start:span.start,length:span.length};
 }
 function select(items,mapper=x=>x){const result=[];for(const item of items||[]){const value=mapper(item);if(value)result.push(value);if(result.length>=limit)break;}return {items:result,truncated:(items||[]).length>result.length};}
@@ -68,9 +78,7 @@ function callItem(item){if(!item)return null;const l=loc(item.file,item.selectio
 function branch(n){return ts.isIfStatement(n)||ts.isForStatement(n)||ts.isForInStatement(n)||ts.isForOfStatement(n)||ts.isWhileStatement(n)||ts.isDoStatement(n)||ts.isCaseClause(n)||ts.isCatchClause(n)||ts.isConditionalExpression(n)||(ts.isBinaryExpression(n)&&[ts.SyntaxKind.AmpersandAmpersandToken,ts.SyntaxKind.BarBarToken,ts.SyntaxKind.QuestionQuestionToken].includes(n.operatorToken.kind));}
 function countBranches(n){let count=0;const pending=[n];while(pending.length){const x=pending.pop();if(x!==n&&ts.isFunctionLike(x))continue;if(branch(x))count++;ts.forEachChild(x,c=>{pending.push(c);});}return count;}
 function execute(){
- // These operations are fully syntax-based: do not construct a type program.
- const syntaxOnly=op==="code_imports"||op==="code_parse"||op==="code_complexity";
- const sf=syntaxOnly?ts.createSourceFile(file,memory.get(file),options.target,true):source();
+ const sf=source();
  switch(op){
  case "code_parse":{let nodes=0;const counts=new Map();walk(sf,n=>{nodes++;const k=ts.SyntaxKind[n.kind];counts.set(k,(counts.get(k)||0)+1);});return {nodes,statements:sf.statements.length,nodeKinds:[...counts].sort((a,b)=>b[1]-a[1]).slice(0,30).map(([kind,count])=>({kind,count})),syntax:(sf.parseDiagnostics||[]).slice(0,20).map(d=>astDiag(sf,d))};}
  case "code_outline":{const tree=ls.getNavigationTree(file),rows=[];const pending=(tree.childItems||[]).map(x=>[x,0]).reverse();while(pending.length&&rows.length<limit){const [n,depth]=pending.pop(),l=loc(file,n.nameSpan||n.spans?.[0]);if(l)rows.push({...l,name:safe(n.text,160),kind:safe(n.kind,40),depth});for(const child of [...(n.childItems||[])].reverse())pending.push([child,depth+1]);}return {items:rows,truncated:pending.length>0};}
@@ -87,7 +95,7 @@ function execute(){
  case "code_type_definition":return locationItems(ls.getTypeDefinitionAtPosition(file,position()));
  case "code_call_hierarchy":{const p=position(),prepared=ls.prepareCallHierarchy(file,p);const nodes=Array.isArray(prepared)?prepared:prepared?[prepared]:[];return {symbols:select(nodes,callItem),incoming:select(ls.provideCallHierarchyIncomingCalls(file,p),r=>callItem(r.from)),outgoing:select(ls.provideCallHierarchyOutgoingCalls(file,p),r=>callItem(r.to))};}
  case "code_unused_symbols":return select(diagnostics().filter(x=>[6133,6192,6196,6138,6198,6199,7027,7028].includes(x.code)),diag);
- case "code_dependency_graph":{const edges=[];let clipped=false;for(const name of memory.keys()){const f=program()?.getSourceFile(name);if(!f)continue;for(const edge of imports(f)){if(edges.length>=limit){clipped=true;break;}edges.push({from:name.slice(ROOT.length),...edge});}if(clipped)break;}return {edges,truncated:clipped};}
+ case "code_dependency_graph":{const edges=[];let clipped=false;for(const name of memory.keys()){const f=sourceFor(name);if(!f)continue;for(const edge of imports(f)){if(edges.length>=limit){clipped=true;break;}edges.push({from:name.slice(ROOT.length),...edge});}if(clipped)break;}return {edges,truncated:clipped};}
  case "code_complexity":{const rows=[];let functions=0,classes=0,totalBranches=0;walk(sf,n=>{if(branch(n))totalBranches++;if(ts.isClassDeclaration(n)||ts.isClassExpression(n))classes++;if(ts.isFunctionLike(n)&&n.body){functions++;if(rows.length<limit)rows.push({name:safe(n.name?.getText(sf)||"(anonymous)",160),...coords(sf,n.getStart(sf)),approximateCyclomaticComplexity:1+countBranches(n.body)});}});return {functions,classes,branches:totalBranches,lines:sf.getLineStarts().length,items:rows,truncated:functions>rows.length,note:"AST-based approximation; not runtime profiling."};}
  case "code_export_symbols":{const checker=program().getTypeChecker(),symbol=checker.getSymbolAtLocation(sf);return select(symbol?checker.getExportsOfModule(symbol):[],s=>({name:safe(s.getName(),160),type:safe(checker.typeToString(checker.getTypeOfSymbolAtLocation(s,s.valueDeclaration||s.declarations?.[0]||sf)),300)}));}
  case "code_fix_preview":{const p=position(),ds=diagnostics().filter(d=>d.start!==undefined&&p>=d.start&&p<=d.start+(d.length||0));const fixes=[];for(const d of ds.slice(0,5)){for(const f of ls.getCodeFixesAtPosition(file,d.start,d.start+(d.length||0),[d.code],formatting,{})){if(fixes.length>=limit)break;const edits=[];let clipped=false;for(const c of f.changes){for(const e of c.textChanges){const v=editPreview(c.fileName,e);if(!v||edits.length>=20){clipped=true;continue;}edits.push(v);}}fixes.push({description:safe(f.description,300),fixName:safe(f.fixName,100),edits,truncated:clipped});}}return {diagnostics:ds.slice(0,5).map(diag),items:fixes,truncated:fixes.length>=limit};}

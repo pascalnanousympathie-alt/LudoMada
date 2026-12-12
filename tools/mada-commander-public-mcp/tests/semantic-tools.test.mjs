@@ -78,3 +78,28 @@ test("syntax-only tools report parse errors without constructing a type program"
   assert.equal(await fs.readFile(path.join(root,"branch.ts"),"utf8"),branch);
  }finally{await fs.rm(root,{recursive:true,force:true});}
 });
+
+test("syntactic navigation, formatting and dependency graph preserve exact source locations",async t=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),"mada-syntactic-service-"));
+ t.after(()=>fs.rm(root,{recursive:true,force:true}));
+ await fs.writeFile(path.join(root,"math.ts"),math);
+ await fs.writeFile(path.join(root,"main.ts"),main);
+ const project={agentId:"test",projectId:"test",path:root};
+ const call=(op,relativeFile)=>runExtra(project,{op,args:{relativeFile,limit:30}});
+ const outline=await call("code_outline","math.ts");
+ const add=outline.items.find(x=>x.name==="add");
+ assert.ok(add);assert.equal(add.relativeFile,"math.ts");
+ assert.equal(add.start,math.indexOf("add(a:"));
+ assert.deepEqual({line:add.line,column:add.column},at(math,"add(a:"));
+ assert.equal(outline.scope.files,1);
+ const formatted=await call("code_format_preview","math.ts");
+ assert.ok(formatted.items.length>0);
+ assert.ok(formatted.items.every(x=>x.relativeFile==="math.ts"&&Number.isInteger(x.start)&&x.start>=0&&x.start+x.length<=math.length));
+ assert.equal(formatted.scope.files,1);
+ const graph=await call("code_dependency_graph","main.ts");
+ const edge=graph.edges.find(x=>x.from==="main.ts"&&x.resolvedLocal==="math.ts");
+ assert.ok(edge);assert.equal(edge.line,1);assert.equal(edge.column,1);
+ assert.equal(graph.scope.files,2);
+ assert.equal(await fs.readFile(path.join(root,"math.ts"),"utf8"),math);
+ assert.equal(await fs.readFile(path.join(root,"main.ts"),"utf8"),main);
+});
