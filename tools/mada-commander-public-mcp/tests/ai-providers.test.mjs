@@ -66,6 +66,20 @@ test("all ten AI adapters use real local MCP protocol, ownership and explicit me
  await assert.rejects(()=>call("ai_job_status",{...common,jobId:imageJob.jobId}),/mapping changed/);
  const invalid=structuredClone(configured);invalid.providers[0].operations.text_generate.inputs.prompt="api_key";
  await put(providerFile,invalid);await assert.rejects(()=>call("ai_provider_status",{}),/canonical operation input/);
+ // Reject prototype paths, nested default keys, duplicate fields and scalar
+ // collisions before any provider can be invoked.
+ for(const field of ["__proto__.polluted","constructor.prototype.polluted","safe.prototype.polluted"]){
+  const bad=structuredClone(configured);bad.providers[0].operations.text_generate.inputs.prompt=field;
+  await put(providerFile,bad);await assert.rejects(()=>call("ai_provider_status",{}),/canonical operation input/);
+ }
+ const badDefault=structuredClone(configured);badDefault.providers[0].operations.text_generate.defaults=JSON.parse('{"nested":{"__proto__":{"polluted":true}}}');
+ await put(providerFile,badDefault);await assert.rejects(()=>call("ai_provider_status",{}),/noncredential AI provider defaults/);
+ const duplicate=structuredClone(configured);duplicate.providers[0].operations.image_generate.inputs.height="size.width";
+ await put(providerFile,duplicate);await assert.rejects(()=>call("ai_provider_status",{}),/duplicate field/);
+ const collision=structuredClone(configured);collision.providers[0].operations.image_generate.defaults.size="invalid";
+ await put(providerFile,collision);await assert.rejects(()=>call("ai_provider_status",{}),/field collision/);
+ assert.equal(Object.prototype.polluted,undefined);
+
  await put(providerFile,configured);await fs.chmod(providerFile,0o644);
  await assert.rejects(()=>call("ai_provider_status",{}),/private regular file/);
  await fs.chmod(providerFile,0o600);

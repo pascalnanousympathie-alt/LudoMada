@@ -35,15 +35,27 @@ function defaultsValid(value,depth=0){
  if(Array.isArray(value))return value.length<=20&&value.every(v=>defaultsValid(v,depth+1));
  return plain(value)&&Object.keys(value).length<=30&&Object.entries(value).every(([k,v])=>field(k)&&defaultsValid(v,depth+1));
 }
+// A Map trie keeps provider-selected property names out of object mutation.
+// Materialize plain JSON objects only after all field and collision checks.
+function argumentTree(value){
+ return plain(value)?new Map(Object.entries(value).map(([k,v])=>[k,argumentTree(v)])):structuredClone(value);
+}
 function put(target,name,value){
- const parts=name.split(".");let current=target;
- for(let i=0;i<parts.length-1;i++){
-  const part=parts[i];if(!Object.hasOwn(current,part))current[part]=Object.create(null);
-  if(!plain(current[part]))fail("AI provider argument mapping has a field collision");
-  current=current[part];
+ const parts=name.split(".");
+ if(!fieldPath(name))fail("Invalid AI provider argument field");
+ let current=target;
+ for(const part of parts.slice(0,-1)){
+  if(!current.has(part))current.set(part,new Map());
+  const next=current.get(part);
+  if(!(next instanceof Map))fail("AI provider argument mapping has a field collision");
+  current=next;
  }
- const last=parts.at(-1);if(Object.hasOwn(current,last))fail("AI provider argument mapping has a duplicate field");
- current[last]=value;
+ const last=parts.at(-1);
+ if(current.has(last))fail("AI provider argument mapping has a duplicate field");
+ current.set(last,argumentTree(value));
+}
+function materialize(value){
+ return value instanceof Map?Object.fromEntries([...value].map(([k,v])=>[k,materialize(v)])):value;
 }
 function get(source,name){
  let v=source;for(const k of name.split(".")){if(!plain(v)||!Object.hasOwn(v,k))return undefined;v=v[k];}return v;
@@ -58,7 +70,7 @@ function validateMapping(op,m){
  if(GENERATION.has(op)&&!["jobId","assetId","text"].some(k=>Object.hasOwn(m.outputs,k)))fail("Generation mapping requires a job, asset or text result");
  const defaults=m.defaults??{};
  if(!plain(defaults)||!defaultsValid(defaults)||Buffer.byteLength(JSON.stringify(defaults),"utf8")>4096)fail("Invalid noncredential AI provider defaults");
- const probe=structuredClone(defaults);for(const name of Object.values(m.inputs))put(probe,name,null);
+ const probe=argumentTree(defaults);for(const name of Object.values(m.inputs))put(probe,name,null);
 }
 function validateProvider(p){
  if(!exact(p,["id","serverId","enabled","costMode","allowMetered","operations"],["approvedAssets"])||typeof p.id!=="string"||typeof p.serverId!=="string"||!ID.test(p.id)||!ID.test(p.serverId)||typeof p.enabled!=="boolean"||!["local","metered"].includes(p.costMode)||typeof p.allowMetered!=="boolean"||!plain(p.operations)||Object.keys(p.operations).length>ALL.size)fail("Invalid AI provider configuration");
@@ -112,14 +124,15 @@ function permittedAsset(project,owner,p,id,wanted){
  return (p.approvedAssets||[]).some(a=>a.agentId===project.agentId&&a.projectId===project.projectId&&a.assetId===id&&wanted.includes(a.kind));
 }
 function payload(op,m,a){
- const args=structuredClone(m.defaults||{});
+ const tree=argumentTree(m.defaults||{});
  for(const [name,mapped] of Object.entries(m.inputs)){
   const v=a[name];
   if(typeof v==="string"&&!cleanString(v,4000))fail("Credential-like values are not allowed in AI provider requests");
   if(["assetId","jobId","voiceId"].includes(name)&&!opaque(v))fail("Expected an opaque provider identifier, not a URL or file");
   if(name==="language"&&!/^(?:auto|[a-z]{2,3}(?:-[A-Z]{2})?)$/.test(v))fail("Expected an ISO language code or auto");
-  put(args,mapped,v);
+  put(tree,mapped,v);
  }
+ const args=materialize(tree);
  if(Buffer.byteLength(JSON.stringify(args),"utf8")>16000)fail("Mapped AI provider arguments exceed limits");
  return args;
 }
