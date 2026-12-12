@@ -45,3 +45,12 @@ Read current `PROJECT_STATUS.md` and `PARALLEL_ORCHESTRATION_RUNBOOK.md` when pr
 - https://github.com/pascalnanousympathie-alt/LudoMada/actions/runs/48984084542
 - https://github.com/pascalnanousympathie-alt/LudoMada/actions/runs/48984084810
 - `tools/mada-commander-publication/PUBLICATION_READINESS.md` at PR #257
+
+## Continuation evidence, additional read-only checks
+- GitHub Actions PR #257 run 48984084542 verified step-level PASS: Linux offline installed-agent test, v0.1.3->v0.1.4->v0.1.3 real package lifecycle, public security boundary and unit tests, isolated PostgreSQL/OAuth/quota tests, media/Android/native/Chromium tests, and macOS/Windows native offline install/rollback and startup-definition validation. CI production endpoint smoke steps 20-22 were SKIPPED, not passed.
+- PR #257 security run 48984084810 is SUCCESS for Gitleaks, Trivy, Semgrep and OSV PR scan; full OSV scan job skipped by its workflow condition.
+- Vercel read-only inspection confirmed project prj_TERRTspe5MJdBXgrs5vLkK1wpQRz, canonical production deployment dpl_GWr35UwHuwMEE8XMGh87AFLdQAah READY, source 76873cb605fbc48fa12ae7b078075b11b8bfedfc. The production build is NOT the later v0.1.4 candidate. No deployment/promotion performed.
+- Vercel aggregate runtime errors: no error clusters found for requested 24h; 15m level-group query returned no groups (not proof of zero request errors).
+- A fresh isolated Nanou Browser session confirmed the live homepage shows agent 0.1.1, 190 tool definitions, OS-specific install command, independent connect command, accessible Menu, and Help & status READY. A Windows tab changed the installer to npm.cmd and the connection to the .cmd launcher. No account login, payment, destructive action or live plugin submission.
+- On Vanessa's Termux an isolated detached worktree at fd5be53 was created with clean Git status and offline npm ci installed 29 packages. node --check passed for the agent and installer scripts; boundary audit showed 54 passed, 0 failed. npm run verify and npm run test:installer started but terminal session follow-up remained pending (no final exit code available). Do not claim those two Android-specific runs PASS/FAIL. Remote Desktop Commander reports Vanessa online but recent calls remain stuck pending; avoid repeatedly launching side-effecting commands or assuming commands failed. Preserve this worktree and main dirty checkout as-is until session recovery.
+- The canonical challenge endpoint returned HTTP 503, and the auto-alias health HTTP 503; these remain intentional fail-closed publication gates.
