@@ -6,7 +6,7 @@ This is a new, least-privilege service separate from `tools/personal-mcp-command
 
 ## Public feature boundary
 
-This branch defines 166 OAuth-scoped tools. The deployed baseline has 18. Apply the updated schema to a dedicated test database, update the local agent and test the server together before rollout. Old agents cannot execute the extended jobs. The full list is in PUBLIC_TOOL_ANNOTATIONS.md.
+This branch defines 180 OAuth-scoped tools. The deployed baseline has 18. Apply the updated schema to a dedicated test database, update the local agent and test the server together before rollout. Old agents cannot execute the extended jobs. The full list is in PUBLIC_TOOL_ANNOTATIONS.md.
 
 ### Workspace extensions
 
@@ -54,6 +54,12 @@ Fourteen browser tools run Chromium with a new temporary profile and a private C
 ### Local web and cloud preflight
 
 Twelve tools parse HTML5, check static local links and assets, inspect metadata and accessibility heuristics, inventory site size and static routes, read web manifest and hosting security-header declarations, discover hosting configuration markers and validate selected Vercel/Wrangler/Railway JSON shapes. They do not execute site code, fetch external URLs, return environment values, claim provider-schema compliance or deploy anything. The static site packager snapshots eligible bounded workspace files, excludes protected/linked paths and refuses credential-filtered text, packages at most 20 MiB using a ZIP library, verifies archive directory entries and publishes a new SHA-256-checked artifact without overwrite. Use the existing explicitly configured MCP bridge for authorized real cloud operations, separately from these local preflight checks.
+
+### Temporary development databases and QA workflows
+
+Eight SQLite tools create an owned temporary development database (Python 3 with sqlite3 required), apply bounded transactional SQL migrations from registered workspace SQL files, run read-only queries and query plans, inspect tables/columns/indexes, export bounded formula-safe CSV, and close the private database. The fixed worker disables external database attachment, extension loading, virtual tables, user triggers and arbitrary pragmas, applies SQLite execution/size limits, and never connects to a production database. Results are bounded and filtered. This is SQLite development/testing, not a PostgreSQL/Supabase/Neon production migration service.
+
+Six workflow tools validate a bounded JSON plan (1 to 8 steps, explicit local inspection allowlist), create an owned in-memory workflow, execute one step or up to three steps per call, stop on a failed handler/assertion, report status, cancel between calls, and write a new SHA-256-verified JSON evidence report. Plan shape: {"name":"QA","steps":[{"name":"HTML","op":"web_html_validate","args":{"relativeFile":"index.html"},"expect":{"field":"errorCount","equals":0}}]}. No background scheduler, arbitrary code execution, external calls, recursive workflows or production mutations. Database/workflow sessions expire after 30 minutes of inactivity and are isolated by paired project.
 
 ### Plans and testing
 
@@ -184,7 +190,7 @@ sv restart mada-commander
 tail -n 80 "$PREFIX/var/log/sv/mada-commander/current"
 ```
 
-A current heartbeat is considered connected for 90 seconds. Server-side runtime monitoring runs every 15 minutes and checks both production aliases for health, MCP initialization, the expected 166-tool catalog after rollout, and that the Google OAuth configuration/database path fails closed for a deliberately invalid authorization transaction. The canary does not create persistent OAuth state rows and does not pretend to complete an actual user consent or token exchange; those require a dedicated end-to-end test account/approval path.
+A current heartbeat is considered connected for 90 seconds. Server-side runtime monitoring runs every 15 minutes and checks both production aliases for health, MCP initialization, the expected 180-tool catalog after rollout, and that the Google OAuth configuration/database path fails closed for a deliberately invalid authorization transaction. The canary does not create persistent OAuth state rows and does not pretend to complete an actual user consent or token exchange; those require a dedicated end-to-end test account/approval path.
 
 OAuth server failures now include a generated `x-request-id` and a redacted route-stage event. Use that ID to correlate a failure in Vercel logs. Never add OAuth codes, tokens, cookies, client secrets, or full callback URLs to logs or issue reports.
 
