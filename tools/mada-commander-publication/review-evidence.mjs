@@ -5,26 +5,37 @@ const TOOL=/^mada_[a-z0-9_]+$/;
 const text=value=>typeof value==="string"&&value.trim().length>0;
 export function inspectReviewEvidence(matrix,cases,tools){
  const issues=[],rows=new Map(),catalogue=tools?new Map(tools.map(t=>[t.name,t])):null;
- let individual=0,shared=0;
+ let individual=0,shared=0,header=null;
  for(const line of matrix.split(/\r?\n/)){
-  if(!/^\s*\|\s*`mada_/.test(line))continue;
+  if(!line.trim().startsWith("|"))continue;
   const cells=line.trim().split("|").slice(1,-1).map(x=>x.trim());
+  if(cells[0]==="Tool"){
+   const labels=cells.slice(1,4).map(cell=>cell.replace(/`/g,"").replace(/ and rationale$/,""));
+   const separate=cells.length===4&&cells.slice(1).every(cell=>cell.endsWith(" and rationale"));
+   const common=cells.length===5&&cells[4]==="Rationale";
+   header=(separate||common)&&labels.length===3&&new Set(labels).size===3&&labels.every(label=>HINTS.includes(label))?{labels,separate,columns:cells.length}:null;
+   if(!header)issues.push("invalid annotation table header");
+   continue;
+  }
+  if(!/^\s*\|\s*`mada_/.test(line))continue;
   const name=cells[0]?.match(/^`(mada_[a-z0-9_]+)`$/)?.[1];
   if(!name){issues.push("invalid annotation row name");continue;}
   if(rows.has(name)){issues.push("duplicate annotation row: "+name);continue;}
-  const flags=[];
-  if(cells.length===4){
+  const values=[];
+  if(!header||cells.length!==header.columns)issues.push("invalid annotation columns or missing table header: "+name);
+  else if(header.separate){
    for(const cell of cells.slice(1)){
     const m=cell.match(/^`(true|false)`:\s*(\S.*)$/);
-    flags.push(m?m[1]==="true":null);
+    values.push(m?m[1]==="true":null);
    }
    individual++;
-  }else if(cells.length===5){
-   for(const cell of cells.slice(1,4))flags.push(cell==="true"?true:cell==="false"?false:null);
+  }else{
+   for(const cell of cells.slice(1,4))values.push(cell==="true"?true:cell==="false"?false:null);
    if(!text(cells[4]))issues.push("missing shared rationale: "+name);
    shared++;
-  }else issues.push("invalid annotation columns: "+name);
-  if(flags.length!==3||flags.some(v=>typeof v!=="boolean"))issues.push("invalid annotation values or missing rationale: "+name);
+  }
+  const flags=HINTS.map(label=>values[header?.labels.indexOf(label)??-1]);
+  if(flags.some(v=>typeof v!=="boolean"))issues.push("invalid annotation values or missing rationale: "+name);
   rows.set(name,flags);
   if(catalogue){
    const tool=catalogue.get(name);
