@@ -1,7 +1,8 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import {fileURLToPath} from "node:url";
 
-const file = path.join(path.dirname(new URL(import.meta.url).pathname), "listing-metadata.draft.json");
+const file = path.join(path.dirname(fileURLToPath(import.meta.url)), "listing-metadata.draft.json");
 const m = JSON.parse(await fs.readFile(file, "utf8"));
 const i = m.extensions?.["com.openai"]?.interface;
 const review = m.extensions?.["com.openai"]?.review;
@@ -9,6 +10,9 @@ const publication = m.extensions?.["com.openai"]?.publication;
 const issues = [];
 const packaged = JSON.parse(await fs.readFile(path.join(path.dirname(file), "draft-package", "plugin.json"), "utf8"));
 if (JSON.stringify(packaged) !== JSON.stringify(m)) issues.push("draft package metadata differs from listing metadata");
+const manifest=JSON.parse(await fs.readFile(path.join(path.dirname(file),"draft-package","mcp.json"),"utf8"));
+const server=manifest.mcpServers?.["mada-commander"],auth=server?.extensions?.["com.openai"]?.auth;
+if(server?.url!=="https://mada-commander-public-mcp.vercel.app/mcp"||auth?.type!=="oauth"||auth?.client?.mode!=="cimd"||auth?.authorizationUrl!=="https://mada-commander-public-mcp.vercel.app/oauth/authorize"||auth?.tokenUrl!=="https://mada-commander-public-mcp.vercel.app/oauth/token")issues.push("MCP manifest OAuth endpoints and CIMD mode must match the canonical server");
 const requiredText = ["displayName", "shortDescription", "longDescription", "developerName", "category", "websiteURL", "supportURL", "privacyPolicyURL", "termsOfServiceURL"];
 if (!i) issues.push("extensions.com.openai.interface is missing");
 for (const key of requiredText) if (typeof i?.[key] !== "string" || !i[key].trim()) issues.push("missing listing field: " + key);
@@ -48,8 +52,8 @@ const result = {
   negativeCases:(review?.test_cases?.negative || []).length,
   structuralIssues:issues,
   publicationBlockers:[...new Set(pending.concat([
-    "candidate-to-production catalogue parity is unverified: the 2026-12-12 observation was 190 development tools versus 18 live tools",
-    "primary health was ready in the 2026-12-12 observation; the auto deployment was fail-closed; reverify live runtime before release",
+    "the canonical 190-tool name and annotation-hint parity observation passed on 2026-12-12; full current review scan and exact release parity remain required",
+    "canonical health was ready and v0.1.1 was live on 2026-12-12; later agent/server changes require authorized rollout and fresh smoke checks; the auto deployment remains fail-closed",
     "repository-wide security gates and the candidate rollout must be reviewed; no live deployment authorization is implied",
     "per-user OAuth and workspace isolation have not been end-to-end tested with real accounts",
     "the portal-issued challenge token and OpenAI domain verification are not configured or verified",

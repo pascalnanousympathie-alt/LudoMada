@@ -10,7 +10,9 @@
             "type": "oauth",
             "client": {
               "mode": "cimd"
-            }
+            },
+            "authorizationUrl": "https://mada-commander-public-mcp.vercel.app/oauth/authorize",
+            "tokenUrl": "https://mada-commander-public-mcp.vercel.app/oauth/token"
           }
         }
       }
