@@ -29,7 +29,7 @@ try{
   npm_config_globalconfig:path.join(scratch,"no-global-npmrc")};
  for(const k of ["PREFIX","LD_LIBRARY_PATH","ANDROID_ROOT","ANDROID_DATA","TMPDIR","SystemRoot","WINDIR","TEMP","TMP","ComSpec","PATHEXT","APPDATA"])if(process.env[k])env[k]=process.env[k];
  const archive=path.join(scratch,"baseline.tar");
- await run("git",["archive","--format=tar","--output="+archive,BASELINE,"tools/mada-commander-public-mcp"],{cwd:root,timeout:60000});
+ await run("git",["archive","--format=tar","--output="+archive,BASELINE,"tools/mada-commander-public-mcp"],{cwd:path.resolve(root,"../.."),timeout:60000});
  await run("tar",["-xf",archive,"-C",oldTree],{cwd:scratch,timeout:60000});
  const oldRoot=path.join(oldTree,"tools","mada-commander-public-mcp");
  // Both candidates have the same pinned worker dependency closure.
