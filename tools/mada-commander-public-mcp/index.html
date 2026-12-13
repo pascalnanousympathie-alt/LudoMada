@@ -145,12 +145,12 @@ async function loadPlan(action){
   }
   $("usage").textContent=d.plan+" · "+d.month+" UTC · "+d.used.toLocaleString("en-US")+" requests · "+(d.remaining===null?"Unlimited":d.remaining.toLocaleString("en-US")+" remaining");
   papiConfigured=Boolean(d.papi);
-  $("papiOptions").classList.toggle("hidden",!papiConfigured||d.plan==="Pro");
+  $("papiOptions").classList.toggle("hidden",!papiConfigured||d.remaining===null);
   $("papiAmount").textContent=papiConfigured?d.papi.amountMGA.toLocaleString("en-US")+" MGA · one-month sandbox pass (not automatic renewal)":"";
-  $("upgrade").classList.toggle("hidden",!(d.testBilling||papiConfigured)||d.plan==="Pro");
+  $("upgrade").classList.toggle("hidden",!(d.testBilling||papiConfigured)||d.remaining===null);
   $("upgrade").textContent=papiConfigured?"Pay with Papi (sandbox)":"Try test checkout";
-  $("billingNotice").textContent=papiConfigured?(d.status==="confirming"?"Awaiting signed confirmation. No live charge.":d.status==="blocked"||d.status==="creating"?"Payment requires reconciliation. Do not retry with another method.":"Papi sandbox only. No real charges."):d.testBilling?"Stripe test mode. No real charges.":"Payment not activated. Sandbox only.";
-  $("refreshUsage").onclick=()=>loadPlan(d.testBilling||papiConfigured?"refresh":null);
+  $("billingNotice").textContent=d.plan==="Admin"?"Admin: monthly quota exempt. Security and rate limits still apply.":papiConfigured?(d.status==="confirming"?"Awaiting signed confirmation. No live charge.":d.status==="blocked"||d.status==="creating"?"Payment requires reconciliation. Do not retry with another method.":"Papi sandbox only. No real charges."):d.testBilling?"Stripe test mode. No real charges.":"Payment not activated. Sandbox only.";
+  $("refreshUsage").onclick=()=>loadPlan(d.plan!=="Admin"&&(d.testBilling||papiConfigured)?"refresh":null);
  }catch{$("usage").textContent="Plan unavailable. Refresh to retry.";}
  finally{$("upgrade").disabled=false;}
 }
