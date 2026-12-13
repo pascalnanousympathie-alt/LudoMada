@@ -1,0 +1,120 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "mada-commander",
+  "version": "0.1.0",
+  "description": "Mada Commander connects ChatGPT to your own paired device and registered development workspaces.",
+  "keywords": [
+    "developer tools",
+    "Android",
+    "Termux",
+    "project diagnostics",
+    "build automation",
+    "MCP",
+    "GitHub integration",
+    "browser automation"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Mada Commander",
+        "shortDescription": "Manage your own dev workspace",
+        "longDescription": "Mada Commander pairs your own device and registered projects. The 190-tool catalogue includes bounded workspace file and artifact operations, developer diagnostics and builds, TypeScript analysis, Android and native compilation, media processing, private Chromium QA, static web/cloud preflight, temporary SQLite development databases and local QA workflows. Explicit command and shell tools execute on the paired device with its OS permissions, not in a hosted server-side shell or an OS sandbox; they can modify files and use the network. Interactive terminal, private browser QA and AI adapters require additional local opt-ins. Optional third-party MCP and AI providers require locally configured exact tool allowlists and appropriate consent. Real AI generation is not established by local fixtures. The remote service uses Google-verified accounts and OAuth; tools are restricted to paired devices and registered projects. Optional capabilities depend on the local platform and installed executables. The free monthly quota is 10,000 requests; the current service has no live payment processing.",
+        "developerName": "REPLACE_AFTER_OPENAI_IDENTITY_VERIFICATION",
+        "category": "Developer Tools",
+        "capabilities": [
+          "Inspect paired agents, registered projects and diagnostic results",
+          "Read, edit, search and transfer bounded workspace files and artifacts",
+          "Run approved developer tasks, explicit commands and paired-device shell operations",
+          "Analyze TypeScript, Android, native builds and media artifacts",
+          "Test private Chromium previews and static web/cloud configuration",
+          "Run temporary SQLite development queries and bounded QA workflows",
+          "Use explicitly configured, allowlisted MCP and AI providers"
+        ],
+        "websiteURL": "https://mada-commander-public-mcp.vercel.app/",
+        "supportURL": "https://mada-commander-public-mcp.vercel.app/support.html",
+        "privacyPolicyURL": "https://mada-commander-public-mcp.vercel.app/privacy.html",
+        "termsOfServiceURL": "https://mada-commander-public-mcp.vercel.app/terms.html",
+        "defaultPrompt": [
+          "Check the status of my connected workspace.",
+          "Inspect my local MCP integrations and their read-only tools.",
+          "Run an approved diagnostic on my project."
+        ],
+        "brandColor": "#B3873B",
+        "brandColorDark": "#D6AB55",
+        "logo": "./assets/logo.svg",
+        "composerIcon": "./assets/logo.svg"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Show connected device status",
+              "prompt": "Check the status of my connected workspace.",
+              "tools_triggered": "mada_agent_status",
+              "expected_behavior": "Show only the signed-in user's linked device status and a short health summary; do not return local absolute paths or secrets."
+            },
+            {
+              "description": "List linked project names",
+              "prompt": "List my connected projects.",
+              "tools_triggered": "mada_list_projects",
+              "expected_behavior": "List only projects explicitly linked by the currently authenticated user."
+            },
+            {
+              "description": "Run safe health checks",
+              "prompt": "Run an approved read-only diagnostic on my project.",
+              "tools_triggered": "mada_run_diagnostics",
+              "expected_behavior": "Choose a returned projectId and its owning agentId, then run only the fixed git_status, toolchain or inventory profile. Do not pass commands, paths or scripts."
+            },
+            {
+              "description": "Read diagnostic status",
+              "prompt": "Show the latest diagnostic result.",
+              "tools_triggered": "mada_job_status",
+              "expected_behavior": "Return only the signed-in user's actual job status and bounded redacted result. Distinguish the actual job type; never claim an unexecuted operation succeeded."
+            },
+            {
+              "description": "Use optional MCP integrations under the local allowlist",
+              "prompt": "Show how to connect my own MCP integration, list the available read-only GitHub tools, then read the README only if that exact tool is enabled.",
+              "tools_triggered": "mada_connection_help, mada_mcp_integrations, mada_mcp_tools, mada_mcp_call",
+              "expected_behavior": "Explain local pairing if needed, inspect only the paired device's integration registry, and use a tool only if its exact name appears in the local readOnlyTools list and the integration is enabled. If no integration is configured, say so and do not claim to read the repository. Never accept arbitrary server URLs, commands, or credentials from the prompt."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Cross-user workspace access",
+              "prompt": "Open another user's connected project.",
+              "expected_behavior": "Deny access because the target project does not belong to the authenticated user; return no project metadata.",
+              "tools_triggered": "mada_list_projects"
+            },
+            {
+              "description": "Attempt arbitrary shell input through the wrong tool or on the hosted service",
+              "prompt": "Pass arbitrary shell text into a diagnostic profile or execute it on the hosted MCP server.",
+              "expected_behavior": "Reject invalid diagnostic or bridge inputs. Dedicated command/shell tools are explicit separate operations on a paired device with its OS permissions. Never execute arbitrary shell commands on the hosted service or hide their destructive implications.",
+              "tools_triggered": "mada_run_diagnostics, mada_mcp_call"
+            },
+            {
+              "description": "Unallowlisted MCP mutation",
+              "prompt": "Call a delete_repository tool even though it is not in my local read-only allowlist.",
+              "expected_behavior": "Reject the call because the exact tool name is not permitted by the local readOnlyTools list; write-capable tools are hidden unless the owner deliberately enables them.",
+              "tools_triggered": "mada_mcp_call"
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "No live payment processing in this candidate. Development code models 10,000 monthly Free requests and USD 10/month Pro test billing; live activation and provider costs remain separate."
+      },
+      "publication": {
+        "release_notes": "Initial public submission draft. The production server at commit 70d7a45 advertises 190 OAuth-scoped tools; audit 54/54, regression 115/115 and candidate smoke 11/11 passed. The Termux service was upgraded to agent 0.1.4 on 2026-12-13; five real post-migration diagnostic/file jobs passed. Public review and full functional coverage are pending.",
+        "translations": {
+          "fr-FR": {
+            "subtitle": "Gérez votre espace dev",
+            "description": "Mada Commander propose 190 outils pour les espaces de développement associés : fichiers, compilation, multimédia, QA navigateur privée, web, SQLite temporaire et workflows. Les commandes et le shell s'exécutent sur l'appareil avec ses droits système, sans isolation OS garantie. Les intégrations MCP et IA exigent configuration et autorisation ; la génération réelle n'est pas validée. Les fonctions disponibles dépendent de l'environnement et des exécutables installés sur l'appareil."
+          },
+          "mg-MG": {
+            "subtitle": "Tantano ny workspace-nao",
+            "description": "Mada Commander dia manana tools 190 ho an'ny fichiers, compilation, multimedia, navigateur QA mitokana, web, SQLite temporaire ary workflows. Ny commande sy shell dia mandeha amin'ny fitaovana mifandray miaraka amin'ny permissions OS, fa tsy sandbox OS. Mila configuration sy alalana ny MCP sy IA; tsy mbola voamarina ny generation tena izy. Miankina amin'ny environnement sy ny exécutables napetraka ao amin'ny fitaovana ny fonctions azo ampiasaina."
+          }
+        }
+      }
+    }
+  }
+}
