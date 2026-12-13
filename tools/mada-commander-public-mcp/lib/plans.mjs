@@ -6,6 +6,12 @@ const period = "date_trunc('month',now() AT TIME ZONE 'UTC')::date";
 const active = () => papiSandboxConfig()
   ? "(EXISTS(SELECT 1 FROM mada_subscriptions WHERE user_id=$1 AND pro_until>now()) OR EXISTS(SELECT 1 FROM mada_papi_attempts WHERE user_id=$1 AND status='paid' AND entitlement_until>now()))"
   : "EXISTS(SELECT 1 FROM mada_subscriptions WHERE user_id=$1 AND pro_until>now())";
+// This server-only allowlist grants monthly quota exemption, not tenant access or permissions.
+const adminEmails = () => [...new Set((process.env.MADA_QUOTA_ADMIN_EMAILS || "")
+  .split(",").map(email => email.trim().toLowerCase())
+  .filter(email => /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email)))];
+const admin = param => `EXISTS(SELECT 1 FROM mada_public_users p
+  WHERE p.id=$1 AND p.email_verified IS TRUE AND lower(p.email)=ANY(${param}::text[]))`;
 const freeTools = new Set([
   "mada_usage",
   "mada_history",
@@ -24,8 +30,8 @@ export async function admit(user, name, sql = query) {
     VALUES($1,${period},1,jsonb_build_array(jsonb_build_object('tool',$2::text,'at',now())))
     ON CONFLICT(user_id,period) DO UPDATE SET calls=u.calls+1,
       recent=(excluded.recent || u.recent) - 50
-    WHERE u.calls<$3 OR ${active()} RETURNING calls`,
-    [user, name, FREE],
+    WHERE u.calls<$3 OR ${active()} OR ${admin("$4")} RETURNING calls`,
+    [user, name, FREE, adminEmails()],
   );
   return r.rows.length === 1;
 }
@@ -33,21 +39,22 @@ export async function usage(user, sql = query) {
   const {
     rows: [r],
   } = await sql(
-    `SELECT ${active()} AS pro, coalesce(u.calls,0) AS used,
+    `SELECT ${active()} AS pro, ${admin("$2")} AS admin, coalesce(u.calls,0) AS used,
     to_char(${period},'YYYY-MM') AS month,coalesce(u.recent,'[]'::jsonb) AS recent,
     (${period}+interval '1 month') AT TIME ZONE 'UTC' AS reset_at
     FROM (SELECT 1) singleton LEFT JOIN mada_monthly_usage u ON u.user_id=$1 AND u.period=${period}`,
-    [user],
+    [user, adminEmails()],
   );
   const used = Number(r.used);
+  const unlimited = r.admin || r.pro;
   return {
     usage: {
-      plan: r.pro ? "Pro" : "Free",
+      plan: r.admin ? "Admin" : r.pro ? "Pro" : "Free",
       month: r.month,
       resetAt: new Date(r.reset_at).toISOString(),
       used,
-      limit: r.pro ? null : FREE,
-      remaining: r.pro ? null : Math.max(0, FREE - used),
+      limit: unlimited ? null : FREE,
+      remaining: unlimited ? null : Math.max(0, FREE - used),
       proMonthlyUsd: 10,
     },
     history: r.recent,
