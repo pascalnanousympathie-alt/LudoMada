@@ -421,6 +421,14 @@ async function handleMcp(req, res, url) {
   }
 }
 
+// Chromium checks form-action again on the 302 following the consent POST.
+// Restrict the exception to the validated callback of this transaction.
+export function consentFormAction(uri) {
+  if (!isApprovedChatGptRedirect(uri)) return null;
+  const url = new URL(uri);
+  return url.origin + url.pathname;
+}
+
 function consentPage(txnId, nonce) {
   return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Authorize Mada Commander</title>' +
     '<body style="margin:0;background:#071019;color:#edf6ff;font:16px system-ui"><main style="max-width:520px;margin:12vh auto;padding:24px;background:#0e1925;border:1px solid #29465c;border-radius:16px">' +
@@ -566,7 +574,7 @@ async function handleGoogleCallback(req, res, url) {
   setSessionCookie(res, sessionToken, base);
   if (stateRow.purpose === "mcp") {
     const txnResult = await query(
-      "SELECT transaction_id, expires_at FROM mada_oauth_authorization_requests WHERE transaction_id = $1 AND expires_at > now() LIMIT 1",
+      "SELECT transaction_id, expires_at, redirect_uri FROM mada_oauth_authorization_requests WHERE transaction_id = $1 AND expires_at > now() LIMIT 1",
       [stateRow.transaction_id]
     );
     if (!txnResult.rowCount) return html(res, 410, "<!doctype html><title>Request expired</title><p>This authorization request expired. Reconnect Mada Commander from your client.</p>");
@@ -575,7 +583,11 @@ async function handleGoogleCallback(req, res, url) {
       "UPDATE mada_oauth_authorization_requests SET user_id = $2, consent_nonce_hash = $3 WHERE transaction_id = $1",
       [stateRow.transaction_id, user.rows[0].id, hashToken(nonce)]
     );
-    return html(res, 200, consentPage(stateRow.transaction_id, nonce));
+    const callback = consentFormAction(txnResult.rows[0].redirect_uri);
+    setSecurityHeaders(res, callback);
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    res.end(consentPage(stateRow.transaction_id, nonce));
+    return;
   }
   return redirect(res, "/", { "Set-Cookie": res.getHeader("Set-Cookie") });
 }
