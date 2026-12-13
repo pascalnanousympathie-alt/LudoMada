@@ -19,7 +19,7 @@ test("OAuth MCP → tenant queue → agent → result, quota and isolation", asy
   t.mock.method(Pool.prototype, "connect", async () => ({ query, release() {} }));
   // This PGlite + mocked provider fixture must not inherit production build
   // identity or billing gates. Keep real runtime guards unchanged.
-  const overrides={NODE_ENV:"test",VERCEL_ENV:"preview",MADA_COMMANDER_DATABASE_URL:"postgres://unused.invalid/test",MADA_PAPI_SANDBOX_ONLY:"false"};
+  const overrides={NODE_ENV:"test",VERCEL_ENV:"preview",MADA_COMMANDER_DATABASE_URL:"postgres://unused.invalid/test",MADA_PAPI_SANDBOX_ONLY:"false",MADA_QUOTA_ADMIN_EMAILS:""};
   const keys=[...Object.keys(overrides),"MADA_PUBLIC_BASE_URL","MADA_BILLING_SANDBOX","MADA_STRIPE_TEST_PRICE","MADA_STRIPE_TEST_KEY"];
   const previous=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
   Object.assign(process.env,overrides);
@@ -163,4 +163,29 @@ test("OAuth MCP → tenant queue → agent → result, quota and isolation", asy
   session.subscription.status = "canceled";
   await billing(one, base);
   assert.equal((await tool("mada_usage")).structuredContent.usage.plan, "Free");
+  const { admit, usage } = await import("../lib/plans.mjs");
+  process.env.MADA_QUOTA_ADMIN_EMAILS = " Admin@Example.COM , second@example.com,third@example.com ";
+  await query("UPDATE mada_public_users SET email='admin@example.com',email_verified=true WHERE id=$1",[one]);
+  await query("UPDATE mada_public_users SET email='second@example.com',email_verified=false WHERE id=$1",[two]);
+  await query("UPDATE mada_monthly_usage SET calls=10000 WHERE user_id=$1",[one]);
+  await query("INSERT INTO mada_monthly_usage(user_id,period,calls) VALUES($1,date_trunc('month',now() AT TIME ZONE 'UTC')::date,10000) ON CONFLICT(user_id,period) DO UPDATE SET calls=10000",[two]);
+  const a = (await tool("mada_usage")).structuredContent.usage;
+  assert.equal(a.plan,"Admin");
+  assert.equal(a.limit,null);
+  assert.equal(a.remaining,null);
+  assert.equal(await admit(one,"mada_read_chunk"),true);
+  assert.equal((await usage(one)).usage.used,10001);
+  assert.equal((await usage(two)).usage.plan,"Free");
+  assert.equal(await admit(two,"mada_read_chunk"),false);
+  await query("UPDATE mada_public_users SET email_verified=true WHERE id=$1",[two]);
+  assert.equal((await usage(two)).usage.plan,"Admin");
+  assert.equal(await admit(two,"mada_read_chunk"),true);
+  await query("UPDATE mada_public_users SET email='third@example.com' WHERE id=$1",[two]);
+  assert.equal((await usage(two)).usage.plan,"Admin");
+  await query("UPDATE mada_public_users SET email='third@example.com.evil.invalid' WHERE id=$1",[two]);
+  assert.equal((await usage(two)).usage.plan,"Free");
+  assert.equal(await admit(two,"mada_read_chunk"),false);
+  process.env.MADA_QUOTA_ADMIN_EMAILS="";
+  assert.equal((await usage(one)).usage.plan,"Free");
+  assert.equal(await admit(one,"mada_read_chunk"),false);
 });
